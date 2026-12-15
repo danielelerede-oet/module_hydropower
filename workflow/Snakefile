@@ -13,9 +13,30 @@ pathvars:
     shapes="<resources>/user/{shapes}/shapes.parquet",
     powerplants="<resources>/user/{shapes}/powerplants.parquet",
     statistics_user="<resources>/user/{shapes}/generation.parquet",
+    merit_hydro_tiles="<resources>/user/merit_hydro/upa",
+    hydraulic_parameters_user="<resources>/user/{shapes}/hydraulic_parameters.csv",
+    local_inflow_factors="<resources>/user/{shapes}/{scenario}/local_inflow_factors.csv",
     # Module results
     statistics_eia="<results>/{shapes}/statistics/generation.parquet",
     disaggregated_inflow="<results>/{shapes}/{scenario}/disaggregated/inflow_mwh.parquet",
+    hydro_topology="<results>/{shapes}/{scenario}/disaggregated/hydro_topology.parquet",
+    hydraulic_resources="<results>/{shapes}/{scenario}/disaggregated/hydraulic_resources.parquet",
+    hydraulic_resource_members="<results>/{shapes}/{scenario}/disaggregated/hydraulic_resource_members.parquet",
+    local_catchments="<results>/{shapes}/{scenario}/disaggregated/local_catchments.parquet",
+    local_runoff_m3="<results>/{shapes}/{scenario}/disaggregated/local_runoff_m3.parquet",
+    cascade_local_inflow="<results>/{shapes}/{scenario}/disaggregated/cascade_local_inflow.parquet",
+    cascade_local_inflow_summary="<results>/{shapes}/{scenario}/disaggregated/cascade_local_inflow_summary.parquet",
+    cascade_resources="<results>/{shapes}/{scenario}/disaggregated/cascade_resources.parquet",
+    cascade_turbines="<results>/{shapes}/{scenario}/disaggregated/cascade_turbines.parquet",
+    cascade_transfers="<results>/{shapes}/{scenario}/disaggregated/cascade_transfers.parquet",
+    cascade_input_summary="<results>/{shapes}/{scenario}/disaggregated/cascade_input_summary.parquet",
+    era5_routed_runoff="<results>/{shapes}/{scenario}/disaggregated/era5_routed_runoff.parquet",
+    era5_routing_summary="<results>/{shapes}/{scenario}/disaggregated/era5_routing_summary.parquet",
+    glofas_reservoir_matches="<results>/{shapes}/{scenario}/disaggregated/glofas_reservoir_matches.parquet",
+    glofas_residuals="<results>/{shapes}/{scenario}/disaggregated/glofas_residuals.parquet",
+    glofas_residual_summary="<results>/{shapes}/{scenario}/disaggregated/glofas_residual_summary.parquet",
+    glofas_water_balance="<results>/{shapes}/{scenario}/disaggregated/glofas_water_balance.parquet",
+    glofas_water_balance_summary="<results>/{shapes}/{scenario}/disaggregated/glofas_water_balance_summary.parquet",
     aggregated_inflow_pu="<results>/{shapes}/{scenario}/aggregated/{plant_type}_inflow_pu.parquet",
 
 
@@ -47,6 +68,15 @@ include: "rules/powerplants.smk"
 
 
 # Add all files to be delivered alongside the workflow here
+workflow.source_path("scripts/_hydro_topology.py")
+workflow.source_path("scripts/_hydraulic_attributes.py")
+workflow.source_path("scripts/_glofas_ldd.py")
+workflow.source_path("scripts/_merit_hydro.py")
+workflow.source_path("scripts/_glofas_residuals.py")
+workflow.source_path("scripts/_glofas_balance.py")
+workflow.source_path("scripts/_hydro_bias.py")
+workflow.source_path("scripts/_era5_routing.py")
+workflow.source_path("scripts/_glofas_reservoir_balance.py")
 workflow.source_path("scripts/_inflow_m3.py")
 workflow.source_path("scripts/_plots.py")
 workflow.source_path("scripts/_schemas.py")

@@ -21,7 +21,8 @@ pathvars:
     powerplants:
       default: "<resources>/user/{shapes}/powerplants.parquet"
       description: |
-        Powerplant statistics.
+        Powerplant statistics. Optional hydraulic_resource_id identifies parallel
+        installations sharing a single hydraulic resource.
         See the schemas in `workflow/scripts/_schemas.py` for more information.
     statistics_user:
       default: "<resources>/user/{shapes}/generation.parquet"
@@ -29,6 +30,24 @@ pathvars:
         Optional. Annual national hydropower generation statistics.
         Used when "generation_adjustement" is set to "user" in the configuration.
         See the schemas in `workflow/scripts/_schemas.py` for more information.
+    merit_hydro_tiles:
+      default: "<resources>/user/merit_hydro/upa"
+      description: >
+        Optional directory of extracted MERIT Hydro v1.0.1 upstream-area
+        GeoTIFF tiles (*_upa.tif). Required only for merit_hydro river snapping.
+        Users must obtain the files and accept the provider's license terms.
+    hydraulic_parameters_user:
+      default: "<resources>/user/{shapes}/hydraulic_parameters.csv"
+      description: >
+        Optional reviewed parameters keyed by powerplant_id: net_head_m,
+        turbine_efficiency, usable_volume_m3, hydraulic_parameter_source.
+        Missing values are allowed; no default physical values are inferred.
+    local_inflow_factors:
+      default: "<resources>/user/{shapes}/{scenario}/local_inflow_factors.csv"
+      description: >
+        Reviewed local inflow factors keyed by quantity, topology_id, case,
+        drainage_node_id and month; factor, reference_start, reference_end and
+        reference_source are required. No observed discharge factors are shipped.
   results:
     statistics_eia:
       default: "<results>/{shapes}/statistics/generation.parquet"
@@ -40,6 +59,121 @@ pathvars:
       description: >
         Inflow time series for each powerplant in MWh.
         Only includes powerplants that fall within the provided shapes and buffer distance.
+    hydro_topology:
+      default: "<results>/{shapes}/{scenario}/disaggregated/hydro_topology.parquet"
+      description: >
+        Candidate hydraulic connections, one row per conventional hydropower plant.
+        Contains powerplant_id, drainage_node_id, downstream_node_id,
+        downstream_powerplant_id and status. Missing or ambiguous connections
+        are explicitly marked. This is a static inventory topology, not a
+        guarantee of physical connectivity or an operational cascade model.
+        GloFAS LDD additionally reports cell coordinates, snapping distance,
+        upstream area where available and downstream path distance. Reference-area
+        matching additionally reports the reference area, area ratio and matching
+        status, including explicit fallback to the containing cell.
+        For catchment_area, metadata includes per-country matched plant and
+        installed-capacity fractions, excluding nearest fallbacks from coverage.
+        Each plant also records its selected reference Pfafstetter level; metadata
+        records all evaluated country-level coverage and the selected levels.
+        Reservoir-aware topology also records the original cell and outlet-match
+        status before tracing connections.
+    hydraulic_resources:
+      default: "<results>/{shapes}/{scenario}/disaggregated/hydraulic_resources.parquet"
+      description: >
+        Candidate resource-level topology, grouping only explicitly identified
+        parallel installations. Ambiguous, inconsistent and incomplete groups
+        remain unresolved. No water allocation or storage duplication is implied.
+    hydraulic_resource_members:
+      default: "<results>/{shapes}/{scenario}/disaggregated/hydraulic_resource_members.parquet"
+      description: >
+        Membership of individual conventional hydro plants in hydraulic resources,
+        retaining plant capacity and technology. No fixed flow shares are assigned.
+    local_catchments:
+      default: "<results>/{shapes}/{scenario}/disaggregated/local_catchments.parquet"
+      description: >
+        Disjoint incremental catchment polygons, one per assigned drainage node.
+        Contains drainage_node_id and geometry. Shared nodes remain grouped.
+        Currently supported for hydrobasins topology.
+    cascade_resources:
+      default: "<results>/{shapes}/{scenario}/disaggregated/cascade_resources.parquet"
+      description: >
+        Resource-level storage capacities, local source mapping and unresolved parameter status.
+    cascade_turbines:
+      default: "<results>/{shapes}/{scenario}/disaggregated/cascade_turbines.parquet"
+      description: >
+        Plant-level conversion coefficients in MWh per m3 and maximum turbine flows in m3/s.
+    cascade_transfers:
+      default: "<results>/{shapes}/{scenario}/disaggregated/cascade_transfers.parquet"
+      description: >
+        Candidate directed resource connections by routing case with native-step delays and receiving-node delivery fraction column.
+    cascade_input_summary:
+      default: "<results>/{shapes}/{scenario}/disaggregated/cascade_input_summary.parquet"
+      description: >
+        Completeness checks by routing case, including missing data and need for release history. Not an optimization feasibility certificate.
+    cascade_local_inflow:
+      default: "<results>/{shapes}/{scenario}/disaggregated/cascade_local_inflow.parquet"
+      description: >
+        Common node-level local inflow interface, indexed by case, quantity and time.
+        Corrected and original volumes per native timestep, effective delivery
+        fractions and bias factors. Native hourly ERA5 or daily GloFAS.
+        Does not allocate shared water to individual turbines.
+    cascade_local_inflow_summary:
+      default: "<results>/{shapes}/{scenario}/disaggregated/cascade_local_inflow_summary.parquet"
+      description: >
+        Per-case and node original and corrected volumes, topology identifier,
+        source quantity, correction method and reference provenance.
+    local_runoff_m3:
+      default: "<results>/{shapes}/{scenario}/disaggregated/local_runoff_m3.parquet"
+      description: >
+        Unrouted incremental catchment runoff volumes in cubic metres per hour,
+        indexed by time with drainage_node_id strings as columns. Currently
+        supported for ERA5 with hydrobasins topology. These are physical runoff
+        volumes before routing, smoothing or generation normalisation, not
+        plant discharge or electric energy inflow.
+    era5_routed_runoff:
+      default: "<results>/{shapes}/{scenario}/disaggregated/era5_routed_runoff.parquet"
+      description: >
+        Diagnostic hourly incremental runoff volumes by travel-time sensitivity
+        case and drainage node. HydroBASINS and ERA5 only. Missing initial
+        arrivals remain NaN; no cyclic wrapping or reservoir operation.
+    era5_routing_summary:
+      default: "<results>/{shapes}/{scenario}/disaggregated/era5_routing_summary.parquet"
+      description: >
+        Source, complete arrival, known warm-up and post-period water volumes
+        in cubic metres, plus maximum lag and volume balance error.
+    glofas_reservoir_matches:
+      default: "<results>/{shapes}/{scenario}/disaggregated/glofas_reservoir_matches.parquet"
+      description: >
+        Exact LISFLOOD reservoir outlet matches at occupied LDD cells,
+        including reservoir ID, match status and adjacent inlet cell IDs.
+        Does not relocate plants or infer missing local runoff.
+    glofas_water_balance:
+      default: "<results>/{shapes}/{scenario}/disaggregated/glofas_water_balance.parquet"
+      description: >
+        Candidate effective water balance on native GloFAS LDD nodes, indexed
+        by lag case, quantity and time. Non-negative local inflow, upstream
+        arrivals, net reach removal and reference inlet/outlet volumes in m3
+        per day, with dimensionless delivery fractions. The local inflow and
+        delivery fraction must be used together. Missing warm-up is retained.
+        This is not independently validated natural runoff or a plant allocation.
+    glofas_water_balance_summary:
+      default: "<results>/{shapes}/{scenario}/disaggregated/glofas_water_balance_summary.parquet"
+      description: >
+        Per-node and lag-case volume accounting, coverage, effective reach
+        attenuation, downstream lag and reference reservoir inlet-outlet difference.
+    glofas_residuals:
+      default: "<results>/{shapes}/{scenario}/disaggregated/glofas_residuals.parquet"
+      description: >
+        Signed incremental GloFAS discharge diagnostics (m3/s) at the assigned
+        LDD cells, indexed by sensitivity case and flow day. Columns are
+        drainage node IDs as strings. Negative and missing residuals are
+        retained; not a usable hydrological inflow without further validation.
+    glofas_residual_summary:
+      default: "<results>/{shapes}/{scenario}/disaggregated/glofas_residual_summary.parquet"
+      description: >
+        Positive, negative and net residual volumes (m3), coverage and lag
+        diagnostics per drainage node and sensitivity case. Comparisons use
+        common valid flow days per node across cases.
     aggregated_inflow_pu:
       default: "<results>/{shapes}/{scenario}/aggregated/{plant_type}_inflow_pu.parquet"
       description: >

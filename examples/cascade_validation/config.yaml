@@ -1,0 +1,60 @@
+# Use identical plant inventories and basin-adjustment settings across methods.
+# Replace case identifiers and years with any countries and historical period.
+cases: [ZMB, JPN]
+# Add ldd_merit to this list after supplying the licensed MERIT Hydro tiles.
+topology_scenarios: [hydrobasins, ldd_nearest, ldd_catchment_area]
+module_hydropower:
+  scenarios:
+    hydrobasins: &base
+      pfafstetter_level: "10"  # Options: "01" to "12". Independent of adaptive catchment-area matching.
+      years:
+        start: 2023
+        end: 2024
+      crs:
+        projected: "epsg:3857"
+        geographic: "epsg:4326"
+      powerplants:
+        generation_adjustement: EIA  # Options: EIA, user.
+        technology_mapping:
+          run_of_river: "run of river"
+          reservoir: "reservoir"
+        basin_adjustment:
+          buffer_radius: 1000
+          max_outside: 50
+          max_dropped: 0
+      cascading:
+        topology_method: hydrobasins  # Options: hydrobasins, glofas_ldd.
+      inflow:
+        source: era5  # Options: era5, glofas.
+        smoothing_hours: "72h"
+    ldd_nearest:
+      <<: *base
+      cascading:
+        topology_method: glofas_ldd  # Options: hydrobasins, glofas_ldd.
+        river_snapping:
+          method: nearest  # Options: nearest, catchment_area, merit_hydro.
+        diagnostic_velocities_m_s: [0.5, 1, 2]
+      inflow:
+        source: glofas  # Options: era5, glofas.
+    ldd_catchment_area:
+      <<: *base
+      cascading:
+        topology_method: glofas_ldd  # Options: hydrobasins, glofas_ldd.
+        river_snapping:
+          method: catchment_area  # Options: nearest, catchment_area, merit_hydro.
+          search_radius_km: 15.0
+          area_tolerance: 0.20
+          min_country_coverage: 0.90  # Target matched plant and MW fractions per country (0 to 1).
+          on_unmatched: nearest  # Options: nearest, raise.
+        diagnostic_velocities_m_s: [0.5, 1, 2]
+      inflow:
+        source: glofas  # Options: era5, glofas.
+    ldd_merit:
+      <<: *base
+      cascading:
+        topology_method: glofas_ldd  # Options: hydrobasins, glofas_ldd.
+        river_snapping:
+          method: merit_hydro  # Options: nearest, catchment_area, merit_hydro.
+        diagnostic_velocities_m_s: [0.5, 1, 2]
+      inflow:
+        source: glofas  # Options: era5, glofas.

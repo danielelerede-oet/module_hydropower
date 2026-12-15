@@ -28,6 +28,229 @@ rule powerplants_adjust_location:
         "../scripts/powerplants_adjust_location.py"
 
 
+rule powerplants_build_topology:
+    input:
+        adjusted_powerplants=rules.powerplants_adjust_location.output.adjusted_powerplants,
+        topology_data=get_topology_data_file,
+        upstream_area=get_snapping_upstream_area,
+        merit_tiles=get_merit_tiles,
+        reference_basins=get_snapping_reference_basins,
+        reservoirs=get_topology_reservoir_map,
+    output:
+        topology="<hydro_topology>",
+    log:
+        "<logs>/{shapes}/{scenario}/powerplants_build_topology.log",
+    conda:
+        "../envs/module.yaml"
+    params:
+        method=lambda wc: get_scenario(wc)
+        .get("cascading", {})
+        .get("topology_method", "hydrobasins"),
+        snapping=lambda wc: get_scenario(wc)
+        .get("cascading", {})
+        .get("river_snapping", {"method": "nearest"}),
+        technology_mapping=lookup(
+            dpath="scenarios/{scenario}/powerplants/technology_mapping", within=config
+        ),
+    message:
+        "Building candidate hydropower topology [{wildcards}]."
+    script:
+        "../scripts/powerplants_build_topology.py"
+
+
+rule powerplants_build_hydraulic_resources:
+    input:
+        inventory="<powerplants>",
+        topology="<hydro_topology>",
+    output:
+        resources="<hydraulic_resources>",
+        members="<hydraulic_resource_members>",
+    log:
+        "<logs>/{shapes}/{scenario}/powerplants_build_hydraulic_resources.log",
+    conda:
+        "../envs/module.yaml"
+    message:
+        "Resolving explicitly shared hydraulic resources [{wildcards}]."
+    script:
+        "../scripts/powerplants_build_hydraulic_resources.py"
+
+
+rule powerplants_build_local_catchments:
+    input:
+        topology="<hydro_topology>",
+        basins=get_basins_file,
+    output:
+        catchments="<local_catchments>",
+    log:
+        "<logs>/{shapes}/{scenario}/powerplants_build_local_catchments.log",
+    conda:
+        "../envs/module.yaml"
+    message:
+        "Building incremental hydro catchments [{wildcards}]."
+    script:
+        "../scripts/powerplants_build_local_catchments.py"
+
+
+rule powerplants_get_local_runoff_m3_era5:
+    input:
+        catchments="<local_catchments>",
+        cutouts=get_local_era5_cutout_files,
+    output:
+        runoff="<local_runoff_m3>",
+    log:
+        "<logs>/{shapes}/{scenario}/powerplants_get_local_runoff_m3_era5.log",
+    conda:
+        "../envs/module.yaml"
+    message:
+        "Integrating incremental ERA5 runoff [{wildcards}]."
+    script:
+        "../scripts/powerplants_get_local_runoff_m3_era5.py"
+
+
+rule powerplants_diagnose_era5_routing:
+    input:
+        basins=get_basins_file,
+        topology="<hydro_topology>",
+        baseline="<local_runoff_m3>",
+        cutouts=get_local_era5_cutout_files,
+    output:
+        routed="<era5_routed_runoff>",
+        summary="<era5_routing_summary>",
+    log:
+        "<logs>/{shapes}/{scenario}/diagnose_era5_routing.log",
+    conda:
+        "../envs/module.yaml"
+    params:
+        velocities=lambda wc: get_scenario(wc)
+        .get("cascading", {})
+        .get("diagnostic_velocities_m_s", []),
+    message:
+        "Diagnosing incremental ERA5 travel times [{wildcards}]."
+    script:
+        "../scripts/powerplants_diagnose_era5_routing.py"
+
+
+rule powerplants_match_glofas_reservoirs:
+    input:
+        topology="<hydro_topology>",
+        inventory="<powerplants>",
+        ldd=rules.download_glofas_ldd.output.path,
+        reservoirs=rules.download_glofas_reservoirs.output.path,
+    output:
+        matches="<glofas_reservoir_matches>",
+    log:
+        "<logs>/{shapes}/{scenario}/powerplants_match_glofas_reservoirs.log",
+    conda:
+        "../envs/module.yaml"
+    params:
+        reservoir_technology=lookup(
+            dpath="scenarios/{scenario}/powerplants/technology_mapping/reservoir",
+            within=config,
+        ),
+    message:
+        "Identifying exact GloFAS reservoir outlets [{wildcards}]."
+    script:
+        "../scripts/powerplants_match_glofas_reservoirs.py"
+
+
+rule powerplants_diagnose_glofas_residuals:
+    input:
+        topology="<hydro_topology>",
+        discharge=get_glofas_diagnostic_discharge,
+        reservoir_matches=get_glofas_reservoir_matches,
+    output:
+        residual="<glofas_residuals>",
+        summary="<glofas_residual_summary>",
+    log:
+        "<logs>/{shapes}/{scenario}/diagnose_glofas_residuals.log",
+    conda:
+        "../envs/module.yaml"
+    params:
+        velocities=lambda wc: get_scenario(wc)
+        .get("cascading", {})
+        .get("diagnostic_velocities_m_s", []),
+    message:
+        "Evaluating signed GloFAS residuals [{wildcards}]."
+    script:
+        "../scripts/powerplants_diagnose_glofas_residuals.py"
+
+
+rule powerplants_reconstruct_glofas_balance:
+    input:
+        topology="<hydro_topology>",
+        discharge=get_glofas_diagnostic_discharge,
+        reservoir_matches=get_glofas_reservoir_matches,
+    output:
+        balance="<glofas_water_balance>",
+        summary="<glofas_water_balance_summary>",
+    log:
+        "<logs>/{shapes}/{scenario}/reconstruct_glofas_balance.log",
+    conda:
+        "../envs/module.yaml"
+    params:
+        velocities=lambda wc: get_scenario(wc)
+        .get("cascading", {})
+        .get("diagnostic_velocities_m_s", []),
+    message:
+        "Reconstructing effective incremental GloFAS water balance [{wildcards}]."
+    script:
+        "../scripts/powerplants_reconstruct_glofas_balance.py"
+
+
+rule powerplants_prepare_local_inflow:
+    input:
+        topology="<hydro_topology>",
+        native=get_native_local_inflow,
+        factors=get_local_inflow_factors,
+    output:
+        inflow="<cascade_local_inflow>",
+        summary="<cascade_local_inflow_summary>",
+    log:
+        "<logs>/{shapes}/{scenario}/prepare_local_inflow.log",
+    conda:
+        "../envs/module.yaml"
+    params:
+        source=lambda wc: get_scenario(wc)["inflow"]["source"],
+        method=lambda wc: get_scenario(wc)
+        .get("cascading", {})
+        .get("bias_correction", "none"),
+    message:
+        "Preparing common local water inflow interface [{wildcards}]."
+    script:
+        "../scripts/powerplants_prepare_local_inflow.py"
+
+
+rule powerplants_prepare_cascade_inputs:
+    input:
+        topology="<hydro_topology>",
+        resources="<hydraulic_resources>",
+        members="<hydraulic_resource_members>",
+        powerplants="<powerplants>",
+        overrides=get_hydraulic_overrides,
+        inflow="<cascade_local_inflow>",
+        basins=get_cascade_distance_basins,
+    output:
+        resources="<cascade_resources>",
+        turbines="<cascade_turbines>",
+        transfers="<cascade_transfers>",
+        summary="<cascade_input_summary>",
+    log:
+        "<logs>/{shapes}/{scenario}/prepare_cascade_inputs.log",
+    conda:
+        "../envs/module.yaml"
+    params:
+        velocities=lambda wc: get_scenario(wc)
+        .get("cascading", {})
+        .get("diagnostic_velocities_m_s", []),
+        technology_mapping=lookup(
+            dpath="scenarios/{scenario}/powerplants/technology_mapping", within=config
+        ),
+    message:
+        "Preparing physical hydraulic cascade inputs [{wildcards}]."
+    script:
+        "../scripts/powerplants_prepare_cascade_inputs.py"
+
+
 rule powerplants_get_inflow_m3_era5:
     input:
         adjusted_powerplants=rules.powerplants_adjust_location.output.adjusted_powerplants,
@@ -58,7 +281,14 @@ rule powerplants_get_inflow_m3_era5:
 rule powerplants_get_inflow_m3_glofas:
     input:
         adjusted_powerplants=rules.powerplants_adjust_location.output.adjusted_powerplants,
-        cutouts=get_yearly_cutout_files("glofas"),
+        cutouts=lambda wc: (
+            [] if uses_ldd_topology(wc) else get_yearly_cutout_files("glofas")(wc)
+        ),
+        topology=lambda wc: ["<hydro_topology>"] if uses_ldd_topology(wc) else [],
+        discharge=lambda wc: (
+            get_glofas_diagnostic_discharge(wc) if uses_ldd_topology(wc) else []
+        ),
+        reservoir_matches=get_glofas_reservoir_matches,
         shapes="<shapes>",
     output:
         inflow="<resources>/automatic/shapes/{shapes}/{scenario}/inflow_m3/glofas.parquet",

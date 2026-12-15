@@ -138,6 +138,75 @@ $defs:
           - projected
           - geographic
         additionalProperties: false  # Ensures no extra properties in "crs"
+      hydraulic_attributes:
+        description: Optional user-supplied operational hydraulic parameters.
+        type: object
+        properties:
+          use_user_parameters:
+            type: boolean
+            default: false
+        additionalProperties: false
+      cascading:
+        description: Settings for the optional hydraulic topology output.
+        type: object
+        properties:
+          topology_method:
+            description: Method for identifying candidate connections between plants.
+            type: string
+            enum:
+              - hydrobasins
+              - glofas_ldd
+            default: hydrobasins
+          bias_correction:
+            description: Optional multiplicative correction of local inflow using reviewed quantity- and topology-specific factors.
+            type: string
+            enum: [none, annual, monthly]
+            default: none
+          river_snapping:
+            description: Geometric or upstream-area-based GloFAS cell assignment.
+            type: object
+            properties:
+              method:
+                type: string
+                enum: [nearest, catchment_area, merit_hydro]
+                default: nearest
+              search_radius_km:
+                description: Maximum distance for reference-area grid matching in km.
+                type: number
+                exclusiveMinimum: 0
+                maximum: 100
+                default: 15
+              area_tolerance:
+                description: Maximum relative difference from the reference drainage area.
+                type: number
+                minimum: 0
+                maximum: 1
+                default: 0.20
+              min_country_coverage:
+                description: Target fraction of adjusted conventional hydro plants and capacity matched by catchment_area in each country. If unmet, select the best available reference level and warn.
+                type: number
+                minimum: 0
+                maximum: 1
+                default: 0.90
+              on_unmatched:
+                description: Fall back to the geometric cell or raise when area matching fails.
+                type: string
+                enum: [nearest, raise]
+                default: nearest
+            additionalProperties: false
+          reservoir_aware_diagnostic:
+            description: Identify compatible LISFLOOD outlets before tracing LDD topology, estimate their inlet flow and subtract routed upstream outflow.
+            type: boolean
+            default: false
+          diagnostic_velocities_m_s:
+            description: Optional effective wave speeds for residual sensitivity cases; zero lag is always included.
+            type: array
+            uniqueItems: true
+            items:
+              type: number
+              exclusiveMinimum: 0
+            default: []
+        additionalProperties: false
       inflow:
         description: Source of the water inflow timeseries of each powerplant, and its settings.
         type: object
