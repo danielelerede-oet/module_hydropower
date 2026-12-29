@@ -63,71 +63,64 @@ def get_generation_adjustement_file(wildcards) -> str:
             raise ValueError(f"Invalid generation adjustment option {source}")
 
 
+def get_inflow(wildcards) -> dict:
+    """Return the validated inflow configuration."""
+    return get_scenario(wildcards)["inflow"]
+
+
 def get_local_era5_cutout_files(wildcards) -> list[str]:
     """ERA5 cutouts covering the full incremental catchments of a scenario."""
-    scenario = get_scenario(wildcards)
-    if scenario["inflow"]["source"] != "era5":
-        raise ValueError("Local runoff currently requires inflow.source: era5")
-    if (
-        scenario.get("cascading", {}).get("topology_method", "hydrobasins")
-        != "hydrobasins"
-    ):
-        raise ValueError("Local runoff currently requires hydrobasins topology")
-    years = scenario["years"]
+    years = get_scenario(wildcards)["years"]
     return [
         f"<resources>/automatic/shapes/{wildcards.shapes}/{wildcards.scenario}/local_catchment_cutout/era5/{year}.nc"
         for year in range(years["start"], years["end"])
     ]
 
 
+def get_topology_method(wildcards) -> str:
+    """Derive the hydraulic topology from the selected inflow source."""
+    return "hydrobasins" if get_inflow(wildcards)["source"] == "era5" else "glofas_ldd"
+
+
 def get_topology_data_file(wildcards) -> str:
-    """Select the drainage data required by the configured topology method."""
-    method = (
-        get_scenario(wildcards)
-        .get("cascading", {})
-        .get("topology_method", "hydrobasins")
-    )
-    if method == "hydrobasins":
+    """Select the drainage data required by the inflow source."""
+    if get_topology_method(wildcards) == "hydrobasins":
         return get_basins_file(wildcards)
-    if method == "glofas_ldd":
-        return "<resources>/automatic/glofas/ldd_v4.nc"
-    raise ValueError(f"Unsupported topology method: {method}")
+    return "<resources>/automatic/glofas/ldd_v4.nc"
+
+
+def get_snapping_settings(wildcards) -> dict:
+    """Resolve automatic snapping to the geometric native cell."""
+    settings = get_inflow(wildcards)["river_snapping"].copy()
+    if settings["method"] == "auto":
+        settings["method"] = "nearest"
+    return settings
+
+
+def uses_ldd_topology(wildcards) -> bool:
+    """Use native GloFAS cells when explicitly requested or required by cascading."""
+    inflow = get_inflow(wildcards)
+    return inflow["source"] == "glofas" and (
+        inflow["cascade"]
+        or inflow["reservoir_aware"]
+        or inflow["river_snapping"]["method"] != "auto"
+    )
 
 
 def get_snapping_upstream_area(wildcards) -> list[str]:
-    """Retrieve upstream area only when the LDD snapping method requires it."""
-    cascading = get_scenario(wildcards).get("cascading", {})
-    snapping = cascading.get("river_snapping", {}).get("method", "nearest")
-    if snapping in {"catchment_area", "merit_hydro"} or cascading.get(
-        "reservoir_aware_diagnostic", False
+    """Retrieve upstream area for area-based snapping or reservoir matching."""
+    inflow = get_inflow(wildcards)
+    if (
+        inflow["river_snapping"]["method"] in {"catchment_area", "merit_hydro"}
+        or inflow["reservoir_aware"]
     ):
-        if cascading.get("topology_method", "hydrobasins") != "glofas_ldd":
-            raise ValueError(
-                "GloFAS upstream-area snapping requires glofas_ldd topology"
-            )
         return ["<resources>/automatic/glofas/uparea_v4.nc"]
     return []
 
 
-def uses_ldd_topology(wildcards):
-    return (
-        get_scenario(wildcards).get("cascading", {}).get("topology_method")
-        == "glofas_ldd"
-    )
-
-
 def get_glofas_diagnostic_discharge(wildcards) -> list[str]:
-    """Native daily node discharge for an LDD/GloFAS diagnostic scenario."""
-    scenario = get_scenario(wildcards)
-    if (
-        scenario["inflow"]["source"] != "glofas"
-        or scenario.get("cascading", {}).get("topology_method", "hydrobasins")
-        != "glofas_ldd"
-    ):
-        raise ValueError(
-            "GloFAS residual diagnostics require glofas inflow and glofas_ldd topology"
-        )
-    years = scenario["years"]
+    """Native daily node discharge for GloFAS selected cells."""
+    years = get_scenario(wildcards)["years"]
     return [
         f"<resources>/automatic/shapes/{wildcards.shapes}/{wildcards.scenario}/glofas_native_discharge/{year}.parquet"
         for year in range(years["start"], years["end"])
@@ -136,50 +129,37 @@ def get_glofas_diagnostic_discharge(wildcards) -> list[str]:
 
 def get_merit_tiles(wildcards) -> list[str]:
     """Require licensed, extracted MERIT Hydro data only for its snapping method."""
-    snapping = (
-        get_scenario(wildcards)
-        .get("cascading", {})
-        .get("river_snapping", {})
-        .get("method", "nearest")
+    return (
+        ["<merit_hydro_tiles>"]
+        if get_inflow(wildcards)["river_snapping"]["method"] == "merit_hydro"
+        else []
     )
-    return ["<merit_hydro_tiles>"] if snapping == "merit_hydro" else []
 
 
 def get_hydraulic_overrides(wildcards) -> list[str]:
     """Require the optional reviewed hydraulic-parameter table when enabled."""
-    settings = get_scenario(wildcards).get("hydraulic_attributes", {})
     return (
         ["<hydraulic_parameters_user>"]
-        if settings.get("use_user_parameters", False)
+        if get_scenario(wildcards)["hydraulic"]["use_user_parameters"]
         else []
     )
 
 
 def get_glofas_reservoir_matches(wildcards) -> list[str]:
-    """Request exact outlet matches only for the optional reservoir diagnostic."""
-    scenario = get_scenario(wildcards)
-    cascading = scenario.get("cascading", {})
-    if not cascading.get("reservoir_aware_diagnostic", False):
-        return []
-    if (
-        cascading.get("topology_method", "hydrobasins") != "glofas_ldd"
-        or scenario["inflow"]["source"] != "glofas"
-    ):
-        raise ValueError(
-            "Reservoir-aware diagnostics require LDD topology and GloFAS inflow"
-        )
-    return [
-        "<resources>/automatic/shapes/{shapes}/{scenario}/cascade/glofas_reservoir_matches.parquet"
-    ]
+    """Request exact outlet matches for reservoir-aware extraction."""
+    return (
+        [
+            "<resources>/automatic/shapes/{shapes}/{scenario}/cascade/glofas_reservoir_matches.parquet"
+        ]
+        if get_inflow(wildcards)["reservoir_aware"]
+        else []
+    )
 
 
 def get_snapping_reference_basins(wildcards) -> list[str]:
     """Use existing continental archives for adaptive reference-area matching."""
-    cascading = get_scenario(wildcards).get("cascading", {})
-    if cascading.get("river_snapping", {}).get("method") != "catchment_area":
+    if get_inflow(wildcards)["river_snapping"]["method"] != "catchment_area":
         return []
-    if cascading.get("topology_method", "hydrobasins") != "glofas_ldd":
-        raise ValueError("Catchment-area snapping requires glofas_ldd topology")
     return expand(
         "<resources>/automatic/hydrobasins/{continent}.zip",
         continent=internal["continent_codes"],
@@ -190,34 +170,38 @@ def get_topology_reservoir_map(wildcards) -> list[str]:
     """Match reservoir outlets before tracing the reservoir-aware topology."""
     return (
         ["<resources>/automatic/glofas/reservoirs_v4.nc"]
-        if get_glofas_reservoir_matches(wildcards)
+        if get_inflow(wildcards)["reservoir_aware"]
         else []
     )
 
 
-def get_native_local_inflow(wildcards):
+def get_native_local_inflow(wildcards) -> str:
     """Choose the native routed local source according to the scenario."""
+    inflow = get_inflow(wildcards)
+    if not inflow["cascade"]:
+        raise ValueError(
+            f"Scenario {wildcards.scenario}: cascade outputs require inflow.cascade: true"
+        )
     return (
         "<resources>/automatic/shapes/{shapes}/{scenario}/cascade/era5_routed_runoff.parquet"
-        if get_scenario(wildcards)["inflow"]["source"] == "era5"
+        if inflow["source"] == "era5"
         else "<resources>/automatic/shapes/{shapes}/{scenario}/cascade/glofas_water_balance.parquet"
     )
 
 
-def get_local_inflow_factors(wildcards):
+def get_local_inflow_factors(wildcards) -> list[str]:
     """Request reviewed factors only when correction is enabled."""
     return (
         ["<local_inflow_factors>"]
-        if get_scenario(wildcards).get("cascading", {}).get("bias_correction", "none")
-        != "none"
+        if get_inflow(wildcards)["bias_correction"] != "none"
         else []
     )
 
 
-def get_cascade_distance_basins(wildcards):
+def get_cascade_distance_basins(wildcards) -> list[str]:
     """HydroBASINS outlet distances are needed only for ERA5 transfers."""
     return (
         [get_basins_file(wildcards)]
-        if get_scenario(wildcards)["inflow"]["source"] == "era5"
+        if get_inflow(wildcards)["source"] == "era5"
         else []
     )

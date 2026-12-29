@@ -43,12 +43,8 @@ rule powerplants_build_topology:
     conda:
         "../envs/module.yaml"
     params:
-        method=lambda wc: get_scenario(wc)
-        .get("cascading", {})
-        .get("topology_method", "hydrobasins"),
-        snapping=lambda wc: get_scenario(wc)
-        .get("cascading", {})
-        .get("river_snapping", {"method": "nearest"}),
+        method=get_topology_method,
+        snapping=get_snapping_settings,
         technology_mapping=lookup(
             dpath="scenarios/{scenario}/powerplants/technology_mapping", within=config
         ),
@@ -120,9 +116,10 @@ rule powerplants_diagnose_era5_routing:
     conda:
         "../envs/module.yaml"
     params:
-        velocities=lambda wc: get_scenario(wc)
-        .get("cascading", {})
-        .get("diagnostic_velocities_m_s", []),
+        velocities=lookup(
+            dpath="scenarios/{scenario}/inflow/diagnostic_velocities_m_s",
+            within=config,
+        ),
     message:
         "Diagnosing incremental ERA5 travel times [{wildcards}]."
     script:
@@ -164,9 +161,10 @@ rule powerplants_reconstruct_glofas_balance:
     conda:
         "../envs/module.yaml"
     params:
-        velocities=lambda wc: get_scenario(wc)
-        .get("cascading", {})
-        .get("diagnostic_velocities_m_s", []),
+        velocities=lookup(
+            dpath="scenarios/{scenario}/inflow/diagnostic_velocities_m_s",
+            within=config,
+        ),
     message:
         "Reconstructing effective incremental GloFAS water balance [{wildcards}]."
     script:
@@ -186,10 +184,10 @@ rule powerplants_prepare_local_inflow:
     conda:
         "../envs/module.yaml"
     params:
-        source=lambda wc: get_scenario(wc)["inflow"]["source"],
-        method=lambda wc: get_scenario(wc)
-        .get("cascading", {})
-        .get("bias_correction", "none"),
+        source=lookup(dpath="scenarios/{scenario}/inflow/source", within=config),
+        method=lookup(
+            dpath="scenarios/{scenario}/inflow/bias_correction", within=config
+        ),
     message:
         "Preparing common local water inflow interface [{wildcards}]."
     script:
@@ -214,9 +212,10 @@ rule powerplants_prepare_cascade_inputs:
     conda:
         "../envs/module.yaml"
     params:
-        velocities=lambda wc: get_scenario(wc)
-        .get("cascading", {})
-        .get("diagnostic_velocities_m_s", []),
+        velocities=lookup(
+            dpath="scenarios/{scenario}/inflow/diagnostic_velocities_m_s",
+            within=config,
+        ),
         technology_mapping=lookup(
             dpath="scenarios/{scenario}/powerplants/technology_mapping", within=config
         ),
@@ -256,18 +255,16 @@ rule powerplants_get_inflow_m3_era5:
 rule powerplants_get_inflow_m3_glofas:
     input:
         adjusted_powerplants=rules.powerplants_adjust_location.output.adjusted_powerplants,
-        cutouts=lambda wc: (
-            [] if uses_ldd_topology(wc) else get_yearly_cutout_files("glofas")(wc)
+        cutouts=branch(
+            uses_ldd_topology, then=[], otherwise=get_yearly_cutout_files("glofas")
         ),
-        topology=lambda wc: (
-            [
-                "<resources>/automatic/shapes/{shapes}/{scenario}/cascade/hydro_topology.parquet"
-            ]
-            if uses_ldd_topology(wc)
-            else []
+        topology=branch(
+            uses_ldd_topology,
+            then=rules.powerplants_build_topology.output.topology,
+            otherwise=[],
         ),
-        discharge=lambda wc: (
-            get_glofas_diagnostic_discharge(wc) if uses_ldd_topology(wc) else []
+        discharge=branch(
+            uses_ldd_topology, then=get_glofas_diagnostic_discharge, otherwise=[]
         ),
         reservoir_matches=get_glofas_reservoir_matches,
         shapes="<shapes>",

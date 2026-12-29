@@ -67,8 +67,7 @@ The relation is $InflowMWh_{t,r} = PU_{t,r} \cdot Cap_{r}$, where $Cap_r$ is the
 
 The public cascade interface consists of `cascade_local_inflow`, `cascade_resources`, `cascade_turbines` and `cascade_transfers`. Intermediate topology, hydrological and diagnostic files remain accessible under `<resources>/automatic/shapes/{shapes}/{scenario}/cascade/`, but are not part of the public interface.
 
-Request `hydro_topology` to obtain candidate downstream connections at plant level.
-Set `cascading.topology_method: hydrobasins` in a scenario (the default if omitted).
+Set `inflow.cascade: true` and request the cascade outputs to enable the physical cascade interface. The intermediate `hydro_topology.parquet` contains candidate downstream connections at plant level. For ERA5, the topology is derived from HydroBASINS.
 The method follows `NEXT_DOWN` in the global HydroBASINS network at the configured
 Pfafstetter level until the next occupied basin. It does not impose country or shape
 boundaries between plants in the input inventory. Plants outside that inventory are
@@ -95,8 +94,7 @@ energy normalisation, and existing inflow requests do not require this output.
 
 #### GloFAS LDD alternative
 
-Set `cascading.topology_method: glofas_ldd` to trace the GloFAS v4 drainage grid
-instead of HydroBASINS `NEXT_DOWN`. The static 0.05-degree LDD map is retrieved
+For GloFAS, the cascade topology follows the GloFAS v4 drainage grid instead of HydroBASINS `NEXT_DOWN`. The static 0.05-degree LDD map is retrieved
 from the [ECMWF auxiliary data](https://confluence.ecmwf.int/spaces/CEMS/pages/242067380/Auxiliary+Data).
 PCRaster direction codes follow the [LISFLOOD static map documentation](https://ec-jrc.github.io/lisflood-code/4_Static-Maps_topography/).
 The baseline (`river_snapping.method: nearest`) assigns the same adjusted plant
@@ -163,8 +161,7 @@ The static map version matches the existing GloFAS v4 inflow source. Local ERA5
 catchments currently require `hydrobasins`; no LDD runoff integration or automatic
 travel-time estimation for operational inflows is implied by selecting the LDD topology.
 
-When `inflow.source: glofas` and `cascading.topology_method: glofas_ldd`
-are selected, the existing independent-plant inflow output also uses the
+When `inflow.source: glofas` and either cascading, explicit river snapping or reservoir-aware extraction is enabled, the existing independent-plant inflow output also uses the
 exact selected native cells (including estimated reservoir inlets when
 enabled), rather than a second nearest-cell lookup in an atlite cutout.
 Native daily mean rates are held constant over each flow day to conserve
@@ -173,8 +170,7 @@ normalisation and regional aggregation remain unchanged. This is not
 a mass-balanced cascade profile: plants at the same cell can still have
 the same independent-plant flow proxy. Use `cascade_local_inflow` and
 the resource membership tables for coupled hydraulic resources.
-With the default HydroBASINS topology the original atlite GloFAS
-workflow remains unchanged.
+With `inflow.cascade: false`, `inflow.river_snapping.method: auto` and `inflow.reservoir_aware: false` (the defaults), the original atlite GloFAS workflow remains unchanged. Automatic snapping resolves to native nearest-cell assignment when cascading or reservoir-aware extraction is enabled. Explicit river snapping can also be used independently of cascading.
 
 ### Native GloFAS discharge and routing
 
@@ -182,7 +178,7 @@ The workflow samples native daily GloFAS v4 discharge at the same grid cells use
 
 #### Reservoir-aware GloFAS extraction
 
-Set `cascading.reservoir_aware_diagnostic: true` to identify LISFLOOD
+Set `inflow.reservoir_aware: true` to identify LISFLOOD
 reservoir outlets before tracing the LDD topology. The version-pinned JRC
 [static maps v1.1.1](https://jeodpp.jrc.ec.europa.eu/ftp/jrc-opendata/CEMS-GLOFAS/LISFLOOD_static_and_parameter_maps_for_GloFAS/v1.1.1_OS-LISFLOOD-v4.x/)
 (CC BY 4.0) supply reservoir identifiers, drainage directions and upstream area.
@@ -208,8 +204,7 @@ The inlet sum omits runoff generated within the outlet cell, evaporation and
 other balance terms. The difference between inlet and outlet volumes is not
 a measured change in storage. This is a sensitivity diagnostic, not yet
 physically admissible local inflow for optimization. It does not change legacy
-inflow or generation normalization. Request `glofas_reservoir_matches` to
-inspect exact-match coverage and contributing cell IDs.
+inflow or generation normalization. The intermediate `glofas_reservoir_matches.parquet` records exact-match coverage and contributing cell IDs.
 
 This approach follows the methodological distinction in PyPSA-Zambia's
 reservoir-aware extraction, with independently implemented node-level
@@ -252,13 +247,12 @@ coefficient is applied automatically.
 
 ### Optional incremental catchment runoff (ERA5)
 
-Request `local_catchments` to obtain disjoint upstream catchment polygons, one per
-assigned drainage node. Each contributing HydroBASINS polygon is allocated to the
+The intermediate `local_catchments.parquet` contains disjoint upstream catchment polygons, one per assigned drainage node. Each contributing HydroBASINS polygon is allocated to the
 first occupied basin downstream, so its runoff is counted only once. The catchments
 can extend across national boundaries and a shared drainage node has one catchment
 rather than an invented allocation among its plants.
 
-Request `local_runoff_m3` for an ERA5 scenario to integrate hourly runoff depth over
+The intermediate `local_runoff_m3.parquet` integrates hourly runoff depth over
 these catchments in cubic metres. The separate cutout covers their complete extent,
 including contributions outside the requested shapes. Cell intersections are measured
 in square metres in an equal-area CRS; incomplete coverage raises an error rather
@@ -270,7 +264,7 @@ The intermediate `era5_routed_runoff` describes
 incremental runoff propagation for the same HydroBASINS topology. Travel
 distances use the difference in HydroBASINS DIST_MAIN between each contributing
 subbasin and its receiving basin, as in atlite. The receiving subbasin itself
-has zero delay. The existing `cascading.diagnostic_velocities_m_s` controls
+has zero delay. The existing `inflow.diagnostic_velocities_m_s` controls
 hypothetical velocity cases; zero lag is always included. Volumes are
 integrated by groups with equal delays within each receiving catchment,
 and verified against the unrouted catchment volume at every timestep.
@@ -294,7 +288,7 @@ delays are not yet specified; the ERA5 routing cases describe travel
 within each incremental catchment. GloFAS retains the effective delivery
 fractions and the edge delays from its water-balance diagnostic.
 
-Select `cascading.bias_correction: none` (default), `annual` or `monthly`.
+Select `inflow.bias_correction: none` (default), `annual` or `monthly`.
 The latter two require the user-supplied `local_inflow_factors` Parquet file with columns `quantity`, `topology_id`, `case`, `drainage_node_id`, `month`, `factor`, `reference_start`, `reference_end` and `reference_source`.
 
 Generate the uncorrected summary first to obtain the exact quantity,
@@ -379,9 +373,7 @@ calibration is required by these preprocessing outputs.
 
 An optional `hydraulic_resource_id` column in the original powerplant inventory
 identifies parallel installations drawing on the same hydraulic resource (as in
-PyPSA-Zambia). Request `hydraulic_resources` and `hydraulic_resource_members`
-to obtain a resource-level candidate topology and a separate plant membership
-table. IDs are namespaced as `shared:<declared ID>` or `plant:<plant ID>`.
+PyPSA-Zambia). The intermediate files `hydraulic_resources.parquet` and `hydraulic_resource_members.parquet` contain the resource-level candidate topology and plant membership table. IDs are namespaced as `shared:<declared ID>` or `plant:<plant ID>`.
 The original plant topology is unchanged.
 
 A declared group is resolved only if all its supplied members are represented
@@ -404,7 +396,7 @@ Physical parameters are normalized when preparing the cascade interface, rather
 than materialized as a separate intermediate table.
 
 The consuming workflow supplies operational parameters through
-`hydraulic_parameters_user` when `hydraulic_attributes.use_user_parameters: true`.
+`hydraulic_parameters_user` when `hydraulic.use_user_parameters: true`.
 The Parquet file contains `powerplant_id`, `net_head_m`, `turbine_efficiency`,
 `usable_volume_m3` and `hydraulic_parameter_source`. Optional `reservoir_id`
 and per-quantity `_source` and `_quality` fields preserve shared-reservoir
