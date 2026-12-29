@@ -402,54 +402,6 @@ are assumed, and evaporation, minimum releases, water allocation and
 reservoir operating rules are not inferred. No solver or country-specific
 calibration is required by these preprocessing outputs.
 
-### Comparing topology methods
-
-Use the same adjusted conventional-hydro plant inventory and request
-`hydro_topology` for separate scenarios (HydroBASINS, geometric LDD, and LDD with
-catchment-area matching). The standalone comparison script produces plant-level
-records, capacity-weighted coverage by status, and pairwise resolved-edge
-agreement, without treating any method as ground truth:
-
-```sh
-python workflow/scripts/compare_hydro_topologies.py \
-    --inventory adjusted_powerplants.parquet \
-    --technology "run of river" --technology reservoir \
-    --topology hydrobasins=hydrobasins_topology.parquet \
-    --topology ldd_nearest=ldd_nearest_topology.parquet \
-    --topology ldd_catchment_area=ldd_catchment_area_topology.parquet \
-    --output-dir topology_comparison
-```
-
-Run in the module environment. Topologies must contain identical plant IDs;
-compare the adjusted inventory against the original inventory separately to
-identify plants excluded during location adjustment. The metrics quantify
-agreement, not hydraulic accuracy. Use independent observed connections and
-flow/generation data to establish accuracy.
-
-The [cascade validation example](./examples/cascade_validation/Snakefile) wraps
-the module and compares the three unrestricted topology alternatives for the
-same cases. Edit [its configuration](./examples/cascade_validation/config.yaml)
-to select cases, dates and scenarios. Its default case identifiers are ZMB and
-JPN, not bundled datasets. Supply `resources/inputs/{case}/powerplants.parquet`
-and `resources/inputs/{case}/shapes.parquet` in the working directory. Ensure
-that the plant inventory represents the intended historical fleet and that
-cross-border plants are included where relevant.
-
-From the module repository, first inspect the topology-only DAG:
-
-```sh
-pixi run snakemake --snakefile examples/cascade_validation/Snakefile --cores 1 --dry-run
-```
-
-With the input data and required download access in place, remove
-`--dry-run` and add `--use-conda`. The three comparison CSVs are written to
-`results/{case}/comparison/`. The default comparison does not request
-meteorological or discharge time series. Request the optional
-`results/{case}/hydrobasins/local_runoff_m3.parquet`,
-`results/{case}/ldd_catchment_area/glofas_residual_summary.parquet` separately.
-The example deliberately leaves MERIT Hydro disabled until the licensed tiles
-have been supplied.
-
 ### Explicitly shared hydraulic resources
 
 An optional `hydraulic_resource_id` column in the original powerplant inventory
