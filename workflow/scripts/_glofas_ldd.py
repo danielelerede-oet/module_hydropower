@@ -5,6 +5,7 @@ from collections.abc import Mapping
 import numpy as np
 import pandas as pd
 import xarray as xr
+from _hydro_topology import plant_connections
 
 CELL_COLUMNS = [
     "cell_latitude",
@@ -12,11 +13,6 @@ CELL_COLUMNS = [
     "downstream_node_id",
     "downstream_distance_km",
 ]
-
-if __package__:
-    from ._hydro_topology import plant_connections
-else:
-    from _hydro_topology import plant_connections
 
 # PCRaster LDD directions on a north-to-south, west-to-east array.
 OFFSETS = {

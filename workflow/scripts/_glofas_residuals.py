@@ -5,11 +5,7 @@ from numbers import Integral
 
 import numpy as np
 import pandas as pd
-
-if __package__:
-    from ._hydro_topology import next_occupied_nodes
-else:
-    from _hydro_topology import next_occupied_nodes
+from _hydro_topology import next_occupied_nodes
 
 
 def timestep_seconds(index: pd.DatetimeIndex) -> float:

@@ -5,15 +5,9 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 import pandas as pd
-
-if __package__:
-    from ._glofas_residuals import routing_cases, travel_time_lags
-    from ._hydraulic_attributes import read_hydraulic_attributes
-    from ._hydro_topology import next_occupied_nodes
-else:
-    from _glofas_residuals import routing_cases, travel_time_lags
-    from _hydraulic_attributes import read_hydraulic_attributes
-    from _hydro_topology import next_occupied_nodes
+from _glofas_residuals import routing_cases, travel_time_lags
+from _hydraulic_attributes import read_hydraulic_attributes
+from _hydro_topology import next_occupied_nodes
 
 if TYPE_CHECKING:
     snakemake: Any

@@ -3,13 +3,8 @@
 import numpy as np
 import pandas as pd
 import xarray as xr
-
-if __package__:
-    from ._glofas_ldd import OFFSETS, topology_cells
-    from ._glofas_residuals import routing_cases, timestep_seconds, travel_time_lags
-else:
-    from _glofas_ldd import OFFSETS, topology_cells
-    from _glofas_residuals import routing_cases, timestep_seconds, travel_time_lags
+from _glofas_ldd import OFFSETS, topology_cells
+from _glofas_residuals import routing_cases, timestep_seconds, travel_time_lags
 
 
 def adjacent_inlets(

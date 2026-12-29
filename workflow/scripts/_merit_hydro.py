@@ -4,12 +4,8 @@ from pathlib import Path
 
 import numpy as np
 import rasterio
+from _glofas_ldd import great_circle_km
 from rasterio.windows import Window, from_bounds
-
-if __package__:
-    from ._glofas_ldd import great_circle_km
-else:
-    from _glofas_ldd import great_circle_km
 
 
 class MeritUpstreamArea:

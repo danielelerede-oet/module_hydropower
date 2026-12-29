@@ -2,11 +2,7 @@
 
 import numpy as np
 import pandas as pd
-
-if __package__:
-    from ._glofas_residuals import incremental_discharge_components, timestep_seconds
-else:
-    from _glofas_residuals import incremental_discharge_components, timestep_seconds
+from _glofas_residuals import incremental_discharge_components, timestep_seconds
 
 
 def reconstruct_water_balance(outflow, downstream, lags, total_inflow=None):
