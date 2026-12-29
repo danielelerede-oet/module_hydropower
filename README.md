@@ -494,6 +494,10 @@ Tröndle, T., & Pickering, B. (2021). Euro-Calliope (Version 1.2.0.dev) [Compute
     - MIT licensed. Please consult our source code for details.
 * **National hydropower generation dataset.** U.S. Energy Information Administration (Oct 2008). <https://www.eia.gov/international/overview/world>
 
+* **GloFAS v4 drainage directions, upstream area and reservoir identifiers.** European Commission Joint Research Centre (JRC), LISFLOOD static and parameter maps for GloFAS, v1.1.1, CC BY 4.0. [Version-pinned data repository](https://jeodpp.jrc.ec.europa.eu/ftp/jrc-opendata/CEMS-GLOFAS/LISFLOOD_static_and_parameter_maps_for_GloFAS/v1.1.1_OS-LISFLOOD-v4.x/).
+* **GloFAS drainage-network documentation.** [ECMWF auxiliary data](https://confluence.ecmwf.int/spaces/CEMS/pages/242067380/Auxiliary+Data) and [LISFLOOD static maps](https://ec-jrc.github.io/lisflood-code/4_Static-Maps_topography/).
+* **Optional upstream-area reference dataset.** MERIT Hydro v1.0.1. [Dataset provider and licensing information](https://global-hydrodynamics.github.io/MERIT_Hydro/).
+
 Additionally, this module relies on the following for testing and stable integration:
 * **Data stability aid.** Ruiz Manuel, I., & Pfenninger, S. (2026). Modelblocks - module hydropower (v0.1.0) [Data set]. Zenodo. <https://doi.org/10.5281/zenodo.19401947>
 
