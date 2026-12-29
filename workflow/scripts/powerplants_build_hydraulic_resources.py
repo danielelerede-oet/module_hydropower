@@ -1,7 +1,6 @@
 """Resolve candidate connections between explicitly identified hydraulic resources."""
 
 import sys
-from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import pandas as pd
@@ -173,22 +172,16 @@ def build_hydraulic_resources(
     return resources, members
 
 
-def write_hydraulic_resources(
-    inventory_file: Path, topology_file: Path, resource_file: Path, members_file: Path
-) -> None:
+def main() -> None:
     """Read the original inventory so optional resource IDs survive schema filtering."""
     resources, members = build_hydraulic_resources(
-        pd.read_parquet(inventory_file), pd.read_parquet(topology_file)
+        pd.read_parquet(snakemake.input.inventory),
+        pd.read_parquet(snakemake.input.topology),
     )
-    resources.to_parquet(resource_file, index=False)
-    members.to_parquet(members_file, index=False)
+    resources.to_parquet(snakemake.output.resources, index=False)
+    members.to_parquet(snakemake.output.members, index=False)
 
 
 if __name__ == "__main__":
     sys.stderr = open(snakemake.log[0], "w", buffering=1)
-    write_hydraulic_resources(
-        snakemake.input.inventory,
-        snakemake.input.topology,
-        snakemake.output.resources,
-        snakemake.output.members,
-    )
+    main()

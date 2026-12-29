@@ -323,56 +323,37 @@ def prepare_cascade_inputs(
     return resources, turbines, transfers
 
 
-def write_cascade_inputs(
-    topology,
-    resources,
-    members,
-    powerplants,
-    inflow,
-    outputs,
-    velocities,
-    technology_mapping,
-    basins=None,
-    overrides=None,
-):
+def main() -> None:
     """Write the physical cascade interface tables."""
     distances = None
-    if basins is not None:
+    if snakemake.input.basins:
         distances = (
-            pd.read_parquet(basins, columns=["HYBAS_ID", "DIST_MAIN"])
+            pd.read_parquet(
+                snakemake.input.basins[0], columns=["HYBAS_ID", "DIST_MAIN"]
+            )
             .set_index("HYBAS_ID")
             .DIST_MAIN
         )
-    tables = prepare_cascade_inputs(
-        pd.read_parquet(topology),
-        pd.read_parquet(resources),
-        pd.read_parquet(members),
-        read_hydraulic_attributes(powerplants, technology_mapping, overrides),
-        pd.read_parquet(inflow),
-        velocities,
+    overrides = snakemake.input.overrides[0] if snakemake.input.overrides else None
+    technology_mapping = snakemake.params.technology_mapping
+    resources, turbines, transfers = prepare_cascade_inputs(
+        pd.read_parquet(snakemake.input.topology),
+        pd.read_parquet(snakemake.input.resources),
+        pd.read_parquet(snakemake.input.members),
+        read_hydraulic_attributes(
+            snakemake.input.powerplants, technology_mapping, overrides
+        ),
+        pd.read_parquet(snakemake.input.inflow),
+        snakemake.params.velocities,
         technology_mapping["reservoir"],
         technology_mapping["run_of_river"],
         distances,
     )
-    for table, path in zip(tables, outputs, strict=True):
-        table.to_parquet(path, index=False)
+    resources.to_parquet(snakemake.output.resources, index=False)
+    turbines.to_parquet(snakemake.output.turbines, index=False)
+    transfers.to_parquet(snakemake.output.transfers, index=False)
 
 
 if __name__ == "__main__":
     sys.stderr = open(snakemake.log[0], "w", buffering=1)
-    write_cascade_inputs(
-        snakemake.input.topology,
-        snakemake.input.resources,
-        snakemake.input.members,
-        snakemake.input.powerplants,
-        snakemake.input.inflow,
-        [
-            snakemake.output.resources,
-            snakemake.output.turbines,
-            snakemake.output.transfers,
-        ],
-        snakemake.params.velocities,
-        snakemake.params.technology_mapping,
-        snakemake.input.basins[0] if snakemake.input.basins else None,
-        snakemake.input.overrides[0] if snakemake.input.overrides else None,
-    )
+    main()

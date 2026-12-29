@@ -1,7 +1,6 @@
 """Common node-level local inflow interface for ERA5 and GloFAS."""
 
 import sys
-from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import pandas as pd
@@ -99,36 +98,24 @@ def prepare_local_inflow(topology, native, source, method="none", factors=None):
     return result, summary
 
 
-def write_local_inflow(
-    topology_file: Path,
-    native_file: Path,
-    source: str,
-    method: str,
-    output_file: Path,
-    summary_file: Path,
-    factor_file: Path | None = None,
-):
+def main() -> None:
     """Export the common interface and correction provenance."""
-    factors = pd.read_csv(factor_file, dtype=str) if factor_file is not None else None
+    factors = (
+        pd.read_csv(snakemake.input.factors[0], dtype=str)
+        if snakemake.input.factors
+        else None
+    )
     result, summary = prepare_local_inflow(
-        pd.read_parquet(topology_file),
-        pd.read_parquet(native_file),
-        source,
-        method,
+        pd.read_parquet(snakemake.input.topology),
+        pd.read_parquet(snakemake.input.native),
+        snakemake.params.source,
+        snakemake.params.method,
         factors,
     )
-    result.to_parquet(output_file)
-    summary.to_parquet(summary_file, index=False)
+    result.to_parquet(snakemake.output.inflow)
+    summary.to_parquet(snakemake.output.summary, index=False)
 
 
 if __name__ == "__main__":
     sys.stderr = open(snakemake.log[0], "w", buffering=1)
-    write_local_inflow(
-        snakemake.input.topology,
-        snakemake.input.native,
-        snakemake.params.source,
-        snakemake.params.method,
-        snakemake.output.inflow,
-        snakemake.output.summary,
-        snakemake.input.factors[0] if snakemake.input.factors else None,
-    )
+    main()

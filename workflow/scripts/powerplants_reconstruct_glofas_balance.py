@@ -1,7 +1,6 @@
 """Export a conservative, node-level inflow and transfer representation."""
 
 import sys
-from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import pandas as pd
@@ -46,35 +45,23 @@ def reconstruct_glofas_balance(topology, discharge, velocities, reservoir_matche
     return result
 
 
-def write_balance(
-    topology_file: Path,
-    discharge_files: list[str],
-    velocities: list[float],
-    balance_file: Path,
-    reservoir_matches_file: Path | None = None,
-):
+def main() -> None:
     """Combine native discharge across years before computing travel delays."""
-    topology = pd.read_parquet(topology_file)
+    topology = pd.read_parquet(snakemake.input.topology)
     discharge = pd.concat(
-        [pd.read_parquet(path) for path in discharge_files]
+        [pd.read_parquet(path) for path in snakemake.input.discharge]
     ).sort_index()
     matches = (
-        pd.read_parquet(reservoir_matches_file)
-        if reservoir_matches_file is not None
+        pd.read_parquet(snakemake.input.reservoir_matches[0])
+        if snakemake.input.reservoir_matches
         else None
     )
-    balance = reconstruct_glofas_balance(topology, discharge, velocities, matches)
-    balance.to_parquet(balance_file)
+    balance = reconstruct_glofas_balance(
+        topology, discharge, snakemake.params.velocities, matches
+    )
+    balance.to_parquet(snakemake.output.balance)
 
 
 if __name__ == "__main__":
     sys.stderr = open(snakemake.log[0], "w", buffering=1)
-    write_balance(
-        snakemake.input.topology,
-        snakemake.input.discharge,
-        snakemake.params.velocities,
-        snakemake.output.balance,
-        snakemake.input.reservoir_matches[0]
-        if snakemake.input.reservoir_matches
-        else None,
-    )
+    main()

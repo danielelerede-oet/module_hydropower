@@ -1,7 +1,6 @@
 """Conservative incremental runoff routing diagnostics on HydroBASINS."""
 
 import sys
-from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import _inflow_m3
@@ -68,35 +67,25 @@ def diagnose_era5_routing(cutout, subbasins, baseline, velocities):
     return series
 
 
-def write_diagnostics(
-    basins_file: Path,
-    topology_file: Path,
-    baseline_file: Path,
-    cutout_files: list[str],
-    velocities: list[float],
-    routed_file: Path,
-):
+def main() -> None:
     """Write routed runoff sensitivity and volume accounting."""
-    topology = pd.read_parquet(topology_file)
+    topology = pd.read_parquet(snakemake.input.topology)
     if topology.attrs.get("topology_method") != "hydrobasins":
         raise ValueError("ERA5 routing requires HydroBASINS topology")
-    subbasins = incremental_subbasins(gpd.read_parquet(basins_file), topology)
-    baseline = pd.read_parquet(baseline_file)
-    cutout = _inflow_m3.open_cutout(cutout_files)
+    subbasins = incremental_subbasins(
+        gpd.read_parquet(snakemake.input.basins), topology
+    )
+    baseline = pd.read_parquet(snakemake.input.baseline)
+    cutout = _inflow_m3.open_cutout(snakemake.input.cutouts)
     try:
-        series = diagnose_era5_routing(cutout, subbasins, baseline, velocities)
-        series.to_parquet(routed_file)
+        series = diagnose_era5_routing(
+            cutout, subbasins, baseline, snakemake.params.velocities
+        )
+        series.to_parquet(snakemake.output.routed)
     finally:
         cutout.data.close()
 
 
 if __name__ == "__main__":
     sys.stderr = open(snakemake.log[0], "w", buffering=1)
-    write_diagnostics(
-        snakemake.input.basins,
-        snakemake.input.topology,
-        snakemake.input.baseline,
-        snakemake.input.cutouts,
-        snakemake.params.velocities,
-        snakemake.output.routed,
-    )
+    main()

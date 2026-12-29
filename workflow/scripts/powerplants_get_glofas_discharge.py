@@ -2,7 +2,6 @@
 
 import sys
 import tempfile
-from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
@@ -90,21 +89,17 @@ def sample_native_discharge(dataset: xr.Dataset, cells: pd.DataFrame) -> pd.Data
 
 
 def download_sampled_discharge(
-    topology_file: Path,
-    year: int,
-    output_file: Path,
-    reservoir_matches_file: Path | None = None,
-) -> None:
+    topology: pd.DataFrame, year: int, reservoir_matches: pd.DataFrame | None = None
+) -> pd.DataFrame:
     """Download one calendar year per tile, retaining only selected cell series.
 
     Use a native EWDS bounding box rather than the atlite generic grid, whose
     coordinate origin differs by half a cell. Request flow days directly;
     EWDS returns end-of-interval labels one day later.
     """
-    topology = pd.read_parquet(topology_file)
     cells = topology_cells(topology)
-    if reservoir_matches_file is not None:
-        cells = sampling_cells(cells, topology, pd.read_parquet(reservoir_matches_file))
+    if reservoir_matches is not None:
+        cells = sampling_cells(cells, topology, reservoir_matches)
     unassigned = topology.loc[
         topology["drainage_node_id"].isna(), "powerplant_id"
     ].tolist()
@@ -151,19 +146,26 @@ def download_sampled_discharge(
         "units": "m3/s",
         "glofas_version": "4.0",
         "time_label": "start_of_daily_mean_window",
-        "includes_reservoir_inlets": reservoir_matches_file is not None,
+        "includes_reservoir_inlets": reservoir_matches is not None,
         "unassigned_powerplants": unassigned,
     }
-    result.to_parquet(output_file)
+    return result
+
+
+def main() -> None:
+    """Download and save native discharge at selected cells."""
+    topology = pd.read_parquet(snakemake.input.topology)
+    matches = (
+        pd.read_parquet(snakemake.input.reservoir_matches[0])
+        if snakemake.input.reservoir_matches
+        else None
+    )
+    result = download_sampled_discharge(
+        topology, int(snakemake.wildcards.year), matches
+    )
+    result.to_parquet(snakemake.output.discharge)
 
 
 if __name__ == "__main__":
     sys.stderr = open(snakemake.log[0], "w", buffering=1)
-    download_sampled_discharge(
-        snakemake.input.topology,
-        int(snakemake.wildcards.year),
-        snakemake.output.discharge,
-        snakemake.input.reservoir_matches[0]
-        if snakemake.input.reservoir_matches
-        else None,
-    )
+    main()

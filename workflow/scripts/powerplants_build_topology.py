@@ -622,9 +622,8 @@ def glofas_ldd_topology(
 
 
 def powerplants_build_topology(
-    powerplants_file: Path,
+    powerplants: gpd.GeoDataFrame,
     topology_data_file: Path,
-    topology_file: Path,
     technology_mapping: dict[str, str],
     method: str,
     upstream_area_file: Path | None = None,
@@ -633,15 +632,8 @@ def powerplants_build_topology(
     reference_basins_file: Path | None = None,
     reference_archives: list[Path] | None = None,
     reservoir_file: Path | None = None,
-) -> None:
-    """Write candidate connections for the provided conventional hydro inventory."""
-    original = gpd.read_parquet(powerplants_file)
-    powerplants = _schemas.PowerplantSchema.validate(original)
-    if "country_id" in original:
-        powerplants = powerplants.assign(country_id=original.country_id)
-    powerplants = powerplants[
-        powerplants["technology"].isin(technology_mapping.values())
-    ]
+) -> pd.DataFrame:
+    """Build candidate connections for the provided conventional hydro inventory."""
     if method == "hydrobasins":
         topology = hydrobasins_topology(
             powerplants, gpd.read_parquet(topology_data_file)
@@ -714,16 +706,22 @@ def powerplants_build_topology(
         topology.attrs["country_matching_coverage"] = (
             coverage.astype(object).where(pd.notna(coverage), None).to_dict("records")
         )
-    topology.to_parquet(topology_file, index=False)
-    print(topology["status"].value_counts().to_string(), file=sys.stderr)
+    return topology
 
 
-if __name__ == "__main__":
-    sys.stderr = open(snakemake.log[0], "w", buffering=1)
-    powerplants_build_topology(
-        powerplants_file=snakemake.input.adjusted_powerplants,
+def main() -> None:
+    """Build and save the candidate hydropower topology."""
+    technology_mapping = snakemake.params.technology_mapping
+    original = gpd.read_parquet(snakemake.input.adjusted_powerplants)
+    powerplants = _schemas.PowerplantSchema.validate(original)
+    if "country_id" in original:
+        powerplants = powerplants.assign(country_id=original.country_id)
+    powerplants = powerplants[
+        powerplants["technology"].isin(technology_mapping.values())
+    ]
+    topology = powerplants_build_topology(
+        powerplants=powerplants,
         topology_data_file=snakemake.input.topology_data,
-        topology_file=snakemake.output.topology,
         technology_mapping=snakemake.params.technology_mapping,
         method=snakemake.params.method,
         upstream_area_file=snakemake.input.upstream_area[0]
@@ -738,3 +736,10 @@ if __name__ == "__main__":
         if snakemake.input.merit_tiles
         else None,
     )
+    topology.to_parquet(snakemake.output.topology, index=False)
+    print(topology["status"].value_counts().to_string(), file=sys.stderr)
+
+
+if __name__ == "__main__":
+    sys.stderr = open(snakemake.log[0], "w", buffering=1)
+    main()

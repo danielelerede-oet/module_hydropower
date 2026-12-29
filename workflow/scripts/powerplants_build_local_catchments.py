@@ -1,7 +1,6 @@
 """Build disjoint incremental HydroBASINS catchments at occupied drainage nodes."""
 
 import sys
-from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import geopandas as gpd
@@ -25,11 +24,9 @@ def build_local_catchments(
     )
 
 
-def powerplants_build_local_catchments(
-    basins_file: Path, topology_file: Path, catchments_file: Path
-) -> None:
+def main() -> None:
     """Write catchment polygons for the HydroBASINS candidate topology."""
-    topology = pd.read_parquet(topology_file)
+    topology = pd.read_parquet(snakemake.input.topology)
     if topology.attrs.get("topology_method") != "hydrobasins":
         raise ValueError("Local catchments currently require hydrobasins topology")
     unassigned = topology.loc[topology["drainage_node_id"].isna(), "powerplant_id"]
@@ -38,14 +35,12 @@ def powerplants_build_local_catchments(
             f"Plants without catchment assignment: {unassigned.to_list()}",
             file=sys.stderr,
         )
-    catchments = build_local_catchments(gpd.read_parquet(basins_file), topology)
-    catchments.to_parquet(catchments_file, index=False)
+    catchments = build_local_catchments(
+        gpd.read_parquet(snakemake.input.basins), topology
+    )
+    catchments.to_parquet(snakemake.output.catchments, index=False)
 
 
 if __name__ == "__main__":
     sys.stderr = open(snakemake.log[0], "w", buffering=1)
-    powerplants_build_local_catchments(
-        basins_file=snakemake.input.basins,
-        topology_file=snakemake.input.topology,
-        catchments_file=snakemake.output.catchments,
-    )
+    main()
