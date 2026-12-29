@@ -101,9 +101,7 @@ def prepare_local_inflow(topology, native, source, method="none", factors=None):
 def main() -> None:
     """Export the common interface and correction provenance."""
     factors = (
-        pd.read_csv(snakemake.input.factors[0], dtype=str)
-        if snakemake.input.factors
-        else None
+        pd.read_parquet(snakemake.input.factors[0]) if snakemake.input.factors else None
     )
     result, summary = prepare_local_inflow(
         pd.read_parquet(snakemake.input.topology),

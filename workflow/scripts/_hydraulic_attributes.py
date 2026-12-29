@@ -85,11 +85,5 @@ def read_hydraulic_attributes(
 ):
     """Read and normalize the supplied physical parameters."""
     plants = pd.read_parquet(powerplants_file, columns=["powerplant_id", "technology"])
-    supplied = (
-        pd.read_csv(
-            overrides_file, dtype={"powerplant_id": "string", "reservoir_id": "string"}
-        )
-        if overrides_file
-        else None
-    )
+    supplied = pd.read_parquet(overrides_file) if overrides_file else None
     return hydraulic_attributes(plants, technology_mapping, supplied)

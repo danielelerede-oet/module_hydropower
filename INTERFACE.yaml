@@ -37,13 +37,13 @@ pathvars:
         GeoTIFF tiles (*_upa.tif). Required only for merit_hydro river snapping.
         Users must obtain the files and accept the provider's license terms.
     hydraulic_parameters_user:
-      default: "<resources>/user/{shapes}/hydraulic_parameters.csv"
+      default: "<resources>/user/{shapes}/hydraulic_parameters.parquet"
       description: >
         Optional reviewed parameters keyed by powerplant_id: net_head_m,
         turbine_efficiency, usable_volume_m3, hydraulic_parameter_source.
         Missing values are allowed; no default physical values are inferred.
     local_inflow_factors:
-      default: "<resources>/user/{shapes}/{scenario}/local_inflow_factors.csv"
+      default: "<resources>/user/{shapes}/{scenario}/local_inflow_factors.parquet"
       description: >
         Reviewed local inflow factors keyed by quantity, topology_id, case,
         drainage_node_id and month; factor, reference_start, reference_end and

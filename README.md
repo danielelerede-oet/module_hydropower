@@ -285,8 +285,7 @@ is unchanged.
 
 ### Common local inflow interface and bias correction
 
-Request `cascade_local_inflow` and `cascade_local_inflow_summary` for a
-common node-level representation of ERA5 and GloFAS local inflows. The
+Request `cascade_local_inflow` for a common node-level representation of ERA5 and GloFAS local inflows. The
 time axis remains native (hourly ERA5, daily GloFAS). For each routing
 case the output includes original and corrected local water volumes,
 the applied multiplicative factor, and the receiving-node delivery
@@ -296,11 +295,7 @@ within each incremental catchment. GloFAS retains the effective delivery
 fractions and the edge delays from its water-balance diagnostic.
 
 Select `cascading.bias_correction: none` (default), `annual` or `monthly`.
-The latter two require the user-supplied `local_inflow_factors` CSV:
-
-```csv
-quantity,topology_id,case,drainage_node_id,month,factor,reference_start,reference_end,reference_source
-```
+The latter two require the user-supplied `local_inflow_factors` Parquet file with columns `quantity`, `topology_id`, `case`, `drainage_node_id`, `month`, `factor`, `reference_start`, `reference_end` and `reference_source`.
 
 Generate the uncorrected summary first to obtain the exact quantity,
 topology identifier, routing case and drainage-node IDs. The quantity
@@ -410,7 +405,7 @@ than materialized as a separate intermediate table.
 
 The consuming workflow supplies operational parameters through
 `hydraulic_parameters_user` when `hydraulic_attributes.use_user_parameters: true`.
-The CSV contains `powerplant_id`, `net_head_m`, `turbine_efficiency`,
+The Parquet file contains `powerplant_id`, `net_head_m`, `turbine_efficiency`,
 `usable_volume_m3` and `hydraulic_parameter_source`. Optional `reservoir_id`
 and per-quantity `_source` and `_quality` fields preserve shared-reservoir
 identity and the distinction between reviewed and estimated inputs.

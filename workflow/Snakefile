@@ -14,8 +14,8 @@ pathvars:
     powerplants="<resources>/user/{shapes}/powerplants.parquet",
     statistics_user="<resources>/user/{shapes}/generation.parquet",
     merit_hydro_tiles="<resources>/user/merit_hydro/upa",
-    hydraulic_parameters_user="<resources>/user/{shapes}/hydraulic_parameters.csv",
-    local_inflow_factors="<resources>/user/{shapes}/{scenario}/local_inflow_factors.csv",
+    hydraulic_parameters_user="<resources>/user/{shapes}/hydraulic_parameters.parquet",
+    local_inflow_factors="<resources>/user/{shapes}/{scenario}/local_inflow_factors.parquet",
     # Module results
     statistics_eia="<results>/{shapes}/statistics/generation.parquet",
     disaggregated_inflow="<results>/{shapes}/{scenario}/disaggregated/inflow_mwh.parquet",
