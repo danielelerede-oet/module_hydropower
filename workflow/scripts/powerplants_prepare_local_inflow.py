@@ -89,7 +89,7 @@ def prepare_local_inflow(topology, native, source, method="none", factors=None):
         "bias_correction": method,
         "reservoir_aware": bool(reservoir_aware),
         "independently_validated": False,
-        "inter_node_delays": "glofas_water_balance_summary"
+        "inter_node_delays": "cascade_transfers"
         if source == "glofas"
         else "not specified",
         "unassigned_powerplants": topology.loc[

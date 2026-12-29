@@ -153,28 +153,6 @@ rule powerplants_match_glofas_reservoirs:
         "../scripts/powerplants_match_glofas_reservoirs.py"
 
 
-rule powerplants_diagnose_glofas_residuals:
-    input:
-        topology="<resources>/automatic/shapes/{shapes}/{scenario}/cascade/hydro_topology.parquet",
-        discharge=get_glofas_diagnostic_discharge,
-        reservoir_matches=get_glofas_reservoir_matches,
-    output:
-        residual="<resources>/automatic/shapes/{shapes}/{scenario}/cascade/glofas_residuals.parquet",
-        summary="<resources>/automatic/shapes/{shapes}/{scenario}/cascade/glofas_residual_summary.parquet",
-    log:
-        "<logs>/{shapes}/{scenario}/diagnose_glofas_residuals.log",
-    conda:
-        "../envs/module.yaml"
-    params:
-        velocities=lambda wc: get_scenario(wc)
-        .get("cascading", {})
-        .get("diagnostic_velocities_m_s", []),
-    message:
-        "Evaluating signed GloFAS residuals [{wildcards}]."
-    script:
-        "../scripts/powerplants_diagnose_glofas_residuals.py"
-
-
 rule powerplants_reconstruct_glofas_balance:
     input:
         topology="<resources>/automatic/shapes/{shapes}/{scenario}/cascade/hydro_topology.parquet",
@@ -182,7 +160,6 @@ rule powerplants_reconstruct_glofas_balance:
         reservoir_matches=get_glofas_reservoir_matches,
     output:
         balance="<resources>/automatic/shapes/{shapes}/{scenario}/cascade/glofas_water_balance.parquet",
-        summary="<resources>/automatic/shapes/{shapes}/{scenario}/cascade/glofas_water_balance_summary.parquet",
     log:
         "<logs>/{shapes}/{scenario}/reconstruct_glofas_balance.log",
     conda:

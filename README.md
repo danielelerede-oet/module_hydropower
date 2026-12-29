@@ -176,31 +176,11 @@ the resource membership tables for coupled hydraulic resources.
 With the default HydroBASINS topology the original atlite GloFAS
 workflow remains unchanged.
 
-### Optional signed incremental discharge diagnostics (GloFAS)
+### Native GloFAS discharge and routing
 
-Request `glofas_residuals` or `glofas_residual_summary` with `inflow.source: glofas`
-and `cascading.topology_method: glofas_ldd`. The diagnostic retrieves consolidated
-GloFAS v4 daily mean discharge at native grid centres, using the very same cells as
-the topology. EWDS access is required. Requests are spatially tiled and processed
-one calendar year per spatial tile; missing or negative source discharge is rejected. Timestamps
-are labelled by the beginning of the daily mean window. Shared cells are sampled
-once; unassigned plants are listed separately in the output metadata and log.
+The workflow samples native daily GloFAS v4 discharge at the same grid cells used for the topology. Upstream travel times are derived from LDD path distances and optional effective flow velocities. Missing pre-period arrivals are retained rather than wrapped cyclically.
 
-For node *i*, the signed diagnostic is its discharge minus the delayed discharge
-at each immediate upstream occupied node. The zero-lag case is always computed.
-For additional sensitivity cases set `cascading.diagnostic_velocities_m_s`, e.g.
-`[0.5, 1.0, 2.0]`. Each lag is the summed distance along LDD cell-centre paths
-rounded to the nearest daily timestep after dividing by the specified effective
-wave speed. These illustrative speeds are not calibrated and the grid path is not
-a measured river length. There is no cyclic wrapping and missing warm-up values
-are retained. Summary volumes use common valid days per node across cases.
-
-Negative residuals can reflect routing, storage, abstractions, river selection,
-or source data errors. They are reported without clipping or redistribution.
-This diagnostic is not an estimate of physically admissible local inflow and
-does not change existing energy conversion or inflow outputs.
-
-#### Reservoir-aware residual diagnostic
+#### Reservoir-aware GloFAS extraction
 
 Set `cascading.reservoir_aware_diagnostic: true` to identify LISFLOOD
 reservoir outlets before tracing the LDD topology. The version-pinned JRC
@@ -237,7 +217,7 @@ diagnostics and no fixed plant-level flow allocation.
 
 ### Effective incremental water balance (GloFAS)
 
-Request `glofas_water_balance` and `glofas_water_balance_summary` to
+The intermediate `glofas_water_balance` is used to
 construct a non-negative, node-level candidate representation from native
 GloFAS discharge. For each receiving node and time step let A be the sum
 of delayed upstream reference releases and Q its estimated total receiving
@@ -264,8 +244,7 @@ is required for upstream-free nodes, where D is one.
 
 All quantities except D are cubic metres per native daily interval.
 The existing diagnostic velocity cases are reused; missing warm-up
-remains missing. The summary accounts for valid receiving periods and
-does not represent reservoir storage changes or evaporation separately.
+remains missing. The water balance does not represent reservoir storage changes or evaporation separately.
 The output does not resolve ambiguous hydraulic resources, allocate shared
 water to individual turbines, impose an operational travel speed, or
 modify legacy energy inflows. No regional or station-derived bias

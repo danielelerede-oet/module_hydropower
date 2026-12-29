@@ -78,46 +78,6 @@ def incremental_discharge_components(
     return receiving, arrivals
 
 
-def signed_incremental_discharge(discharge, downstream, lag_steps, total_inflow=None):
-    """Subtract delayed upstream arrivals without clipping negative residuals."""
-    receiving, arrivals = incremental_discharge_components(
-        discharge, downstream, lag_steps, total_inflow
-    )
-    residual = receiving - arrivals
-    residual.attrs = {
-        "units": "m3/s",
-        "long_name": "Signed incremental discharge diagnostic",
-    }
-    return residual
-
-
-def summarize_residuals(residual: pd.DataFrame) -> pd.DataFrame:
-    """Report negative volume and coverage over valid, equal-duration samples.
-
-    Volumes assume the input rates represent mean discharge over each timestep.
-    The negative-volume fraction uses absolute signed volume as its denominator;
-    it is undefined for zero total absolute volume. Missing warm-up samples are
-    excluded, not treated as zeros.
-    """
-    seconds = timestep_seconds(residual.index)
-    if np.isinf(residual.to_numpy(dtype=float)).any():
-        raise ValueError("Residuals must not contain infinite values")
-    positive = residual.clip(lower=0).sum(min_count=1) * seconds
-    negative = -residual.clip(upper=0).sum(min_count=1) * seconds
-    return pd.DataFrame(
-        {
-            "valid_steps": residual.count(),
-            "missing_steps": residual.isna().sum(),
-            "negative_steps": (residual < 0).sum(),
-            "positive_volume_m3": positive,
-            "negative_volume_m3": negative,
-            "net_volume_m3": positive - negative,
-            "negative_volume_fraction": negative
-            / (positive + negative).replace(0, np.nan),
-        }
-    )
-
-
 def routing_cases(velocities):
     """Use consistent labels for the zero-lag and velocity sensitivity cases."""
     cases = {

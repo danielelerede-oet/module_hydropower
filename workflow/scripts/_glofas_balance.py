@@ -1,7 +1,6 @@
 """Non-negative local inflow and effective reach delivery on a drainage graph."""
 
 import numpy as np
-import pandas as pd
 from _glofas_residuals import incremental_discharge_components, timestep_seconds
 
 
@@ -39,7 +38,6 @@ def reconstruct_water_balance(outflow, downstream, lags, total_inflow=None):
     valid = residual.notna()
     if not ((delivery.ge(0) & delivery.le(1)) | ~valid).all().all():
         raise ValueError("Invalid reach delivery fraction")
-    error = receiving - (arrivals * delivery + local)
     if not np.allclose(
         (arrivals * delivery + local).where(valid, 0),
         receiving.where(valid, 0),
@@ -55,30 +53,4 @@ def reconstruct_water_balance(outflow, downstream, lags, total_inflow=None):
         "reference_receiving_inflow_m3": receiving * seconds,
         "reference_outflow_m3": outflow.astype(float) * seconds,
     }
-    summary = pd.DataFrame(
-        {
-            "valid_steps": valid.sum(),
-            "missing_steps": (~valid).sum(),
-            "attenuated_steps": removal.gt(0).sum(),
-            "local_inflow_m3": result["local_inflow_m3"].sum(min_count=1),
-            "upstream_arrival_m3": result["upstream_arrival_m3"].sum(min_count=1),
-            "reach_net_removal_m3": result["reach_net_removal_m3"].sum(min_count=1),
-            "reference_receiving_inflow_m3": result["reference_receiving_inflow_m3"]
-            .where(valid)
-            .sum(min_count=1),
-            "reference_outflow_m3": result["reference_outflow_m3"]
-            .where(valid)
-            .sum(min_count=1),
-            "inlet_minus_outlet_m3": ((receiving - outflow).where(valid) * seconds).sum(
-                min_count=1
-            ),
-            "max_balance_error_m3": (error.abs() * seconds).max(),
-        }
-    )
-    summary["volume_weighted_delivery_fraction"] = (
-        1
-        - summary.reach_net_removal_m3
-        / summary.upstream_arrival_m3.where(summary.upstream_arrival_m3.gt(0))
-    ).mask(summary.upstream_arrival_m3.eq(0), 1.0)
-    summary.index.name = "drainage_node_id"
-    return result, summary.reset_index()
+    return result

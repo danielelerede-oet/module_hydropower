@@ -22,27 +22,12 @@ def reconstruct_glofas_balance(topology, discharge, velocities, reservoir_matche
     inflow, outflow, downstream, cases, lag_cases = prepare_glofas_routing(
         topology, discharge, velocities, reservoir_matches
     )
-    series, summaries = {}, []
+    series = {}
     for case in cases:
-        lags = lag_cases[case]
-        quantities, summary = reconstruct_water_balance(
-            outflow, downstream, lags, inflow
+        quantities = reconstruct_water_balance(
+            outflow, downstream, lag_cases[case], inflow
         )
         series[case] = pd.concat(quantities, names=["quantity", "time"])
-        summary["case"] = case
-        summary["downstream_node_id"] = summary.drainage_node_id.map(downstream).astype(
-            "Int64"
-        )
-        summary["downstream_lag_days"] = summary.drainage_node_id.map(lags).astype(
-            "Int64"
-        )
-        if reservoir_matches is not None:
-            summary["reservoir_match_status"] = summary.drainage_node_id.map(
-                reservoir_matches.set_index("drainage_node_id").match_status
-            )
-        else:
-            summary["reservoir_match_status"] = "reservoir_matching_disabled"
-        summaries.append(summary)
     result = pd.concat(series, names=["case", "quantity", "time"])
     result.columns = result.columns.astype(str)
     result.attrs = {
@@ -58,12 +43,7 @@ def reconstruct_glofas_balance(topology, discharge, velocities, reservoir_matche
         ].tolist(),
         "transfer_convention": "Apply the receiving node delivery fraction to delayed upstream releases; do not also subtract reference removal.",
     }
-    summary = pd.concat(summaries, ignore_index=True)
-    summary.attrs = {
-        "volume_comparison": "valid arrivals within each case; do not compare totals on different time support",
-        "candidate_effective_balance": True,
-    }
-    return result, summary
+    return result
 
 
 def write_balance(
@@ -71,7 +51,6 @@ def write_balance(
     discharge_files: list[str],
     velocities: list[float],
     balance_file: Path,
-    summary_file: Path,
     reservoir_matches_file: Path | None = None,
 ):
     """Combine native discharge across years before computing travel delays."""
@@ -84,11 +63,8 @@ def write_balance(
         if reservoir_matches_file is not None
         else None
     )
-    balance, summary = reconstruct_glofas_balance(
-        topology, discharge, velocities, matches
-    )
+    balance = reconstruct_glofas_balance(topology, discharge, velocities, matches)
     balance.to_parquet(balance_file)
-    summary.to_parquet(summary_file, index=False)
 
 
 if __name__ == "__main__":
@@ -98,7 +74,6 @@ if __name__ == "__main__":
         snakemake.input.discharge,
         snakemake.params.velocities,
         snakemake.output.balance,
-        snakemake.output.summary,
         snakemake.input.reservoir_matches[0]
         if snakemake.input.reservoir_matches
         else None,
