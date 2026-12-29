@@ -246,7 +246,7 @@ def prepare_cascade_inputs(
             for n, d in connected.items()
         }
     distance = {n: float(distance.get(n, np.nan)) for n in connected}
-    records, checks = [], []
+    records = []
     for case, speed in cases.items():
         # Missing or non-positive path lengths cannot define a positive-speed
         # delay. Retain the unresolved edge rather than invent a travel time.
@@ -281,51 +281,12 @@ def prepare_cascade_inputs(
                     else "unresolved",
                 }
             )
-        case_local, case_delivery = local.loc[case], delivery.loc[case]
-        times = pd.DatetimeIndex(case_local.index)
+        times = pd.DatetimeIndex(local.loc[case].index)
         if (
             len(times) < 2
             or not ((times[1:] - times[:-1]).total_seconds() == seconds).all()
         ):
             raise ValueError("Local inflow requires a regular native time axis")
-        complete = (case_local.notna() & case_delivery.notna()).all(axis=1)
-        unresolved = sum(
-            n not in unique or d not in unique or (speed is not None and n not in lag)
-            for n, d in connected.items()
-        )
-        missing_plants = int(topology.drainage_node_id.isna().sum())
-        checks.append(
-            {
-                "case": case,
-                "native_timestep_seconds": seconds,
-                "steps": len(case_local),
-                "complete_steps": int(complete.sum()),
-                "first_complete_time": complete.index[complete][0]
-                if complete.any()
-                else pd.NaT,
-                "unassigned_plants": missing_plants,
-                "unresolved_edges": unresolved,
-                "incomplete_resources": int((~resources.parameter_complete).sum()),
-                "estimated_storage_resources": int(
-                    resources.storage_quality.eq("estimated").sum()
-                ),
-                "estimated_conversion_turbines": int(
-                    turbines[["net_head_m_quality", "turbine_efficiency_quality"]]
-                    .eq("estimated")
-                    .any(axis=1)
-                    .sum()
-                ),
-                "unmapped_nodes": len(set(downstream) - set(unique)),
-                "requires_release_history": any(v > 0 for v in lag.values()),
-                "full_period_inputs_complete": bool(
-                    complete.all()
-                    and not missing_plants
-                    and not unresolved
-                    and resources.parameter_complete.all()
-                    and set(unique) == set(downstream)
-                ),
-            }
-        )
     transfers = pd.DataFrame(
         records,
         columns=[
@@ -357,10 +318,9 @@ def prepare_cascade_inputs(
         "boundary_conditions": "consumer must specify initial storage and transit history",
         "independently_validated": False,
     }
-    summary = pd.DataFrame(checks)
-    for frame in (resources, turbines, transfers, summary):
+    for frame in (resources, turbines, transfers):
         frame.attrs = metadata
-    return resources, turbines, transfers, summary
+    return resources, turbines, transfers
 
 
 def write_cascade_inputs(
@@ -375,7 +335,7 @@ def write_cascade_inputs(
     basins=None,
     overrides=None,
 ):
-    """Write all candidate interface tables and readiness diagnostics."""
+    """Write the physical cascade interface tables."""
     distances = None
     if basins is not None:
         distances = (
@@ -410,7 +370,6 @@ if __name__ == "__main__":
             snakemake.output.resources,
             snakemake.output.turbines,
             snakemake.output.transfers,
-            snakemake.output.summary,
         ],
         snakemake.params.velocities,
         snakemake.params.technology_mapping,

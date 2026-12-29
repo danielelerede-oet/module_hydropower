@@ -156,8 +156,6 @@ def correct_local_inflow(local, method, factors, quantity, graph_id):
     records = []
     for case in result.index.get_level_values("case").unique():
         for node in result:
-            raw = result.loc[case, node]
-            adjusted = corrected.loc[case, node]
             records.append(
                 {
                     "case": case,
@@ -165,10 +163,6 @@ def correct_local_inflow(local, method, factors, quantity, graph_id):
                     "quantity": quantity,
                     "topology_id": graph_id,
                     "method": method if (case, node) in provenance else "none",
-                    "valid_steps": int(raw.count()),
-                    "original_volume_m3": raw.sum(min_count=1),
-                    "corrected_volume_m3": adjusted.sum(min_count=1),
-                    "correction_volume_m3": (adjusted - raw).sum(min_count=1),
                     "factor_provenance": provenance.get((case, node), "[]"),
                 }
             )

@@ -115,7 +115,6 @@ rule powerplants_diagnose_era5_routing:
         cutouts=get_local_era5_cutout_files,
     output:
         routed="<resources>/automatic/shapes/{shapes}/{scenario}/cascade/era5_routed_runoff.parquet",
-        summary="<resources>/automatic/shapes/{shapes}/{scenario}/cascade/era5_routing_summary.parquet",
     log:
         "<logs>/{shapes}/{scenario}/diagnose_era5_routing.log",
     conda:
@@ -210,7 +209,6 @@ rule powerplants_prepare_cascade_inputs:
         resources="<cascade_resources>",
         turbines="<cascade_turbines>",
         transfers="<cascade_transfers>",
-        summary="<resources>/automatic/shapes/{shapes}/{scenario}/cascade/cascade_input_summary.parquet",
     log:
         "<logs>/{shapes}/{scenario}/prepare_cascade_inputs.log",
     conda:

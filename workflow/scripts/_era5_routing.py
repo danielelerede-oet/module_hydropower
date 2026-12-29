@@ -39,18 +39,9 @@ def travel_lag_hours(distance: pd.Series, velocity_m_s: float | None) -> pd.Seri
     return np.floor(distance / (3.6 * velocity_m_s) + 0.5).astype(int)
 
 
-def route_subbasin_runoff(
-    runoff: pd.DataFrame, subbasins: pd.DataFrame, velocity_m_s: float | None
-) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Route incremental subbasin volumes, using approximate travel times."""
-    lags = travel_lag_hours(subbasin_distances(subbasins), velocity_m_s)
-    groups = subbasins.set_index("HYBAS_ID")[["drainage_node_id"]].assign(lag=lags)
-    return route_lagged_runoff(runoff, groups, velocity_m_s)
-
-
 def route_lagged_runoff(
     runoff: pd.DataFrame, groups: pd.DataFrame, velocity_m_s: float | None
-) -> tuple[pd.DataFrame, pd.DataFrame]:
+) -> pd.DataFrame:
     """Shift hourly incremental volumes without cyclic wrap or water creation.
 
     Missing pre-period contributions are explicitly marked as NaN. Track
@@ -86,7 +77,6 @@ def route_lagged_runoff(
     # Aggregate first by receiving node and lag to avoid an extended array
     # per subbasin. Keep the output window unchanged.
     routed = {}
-    diagnostics = []
     n = len(time)
     for receiver, members in groups.groupby("drainage_node_id"):
         max_lag = int(members.lag.max())
@@ -112,22 +102,10 @@ def route_lagged_runoff(
             raise ValueError(f"Routing volume imbalance for node {receiver}")
         arrival[:warmup] = np.nan
         routed[str(receiver)] = arrival
-        diagnostics.append(
-            {
-                "drainage_node_id": str(receiver),
-                "max_lag_hours": max_lag,
-                "valid_hours": n - warmup,
-                "source_volume_m3": source,
-                "known_warmup_volume_m3": known_warmup,
-                "complete_arrival_volume_m3": complete_volume,
-                "post_period_volume_m3": tail,
-                "balance_error_m3": source - known_warmup - complete_volume - tail,
-            }
-        )
     result = pd.DataFrame(routed, index=time)
     result.attrs = {
         "units": "m3 per hour",
         "diagnostic_only": True,
         "velocity_m_s": velocity_m_s,
     }
-    return result, pd.DataFrame(diagnostics)
+    return result

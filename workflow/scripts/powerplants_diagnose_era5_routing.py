@@ -31,7 +31,7 @@ def diagnose_era5_routing(cutout, subbasins, baseline, velocities):
     baseline.columns = baseline.columns.astype(str)
     if set(baseline.columns) != set(subbasins.drainage_node_id.astype(str)):
         raise ValueError("Baseline runoff and receiving nodes differ")
-    results, summaries = {}, []
+    results = {}
     for case, speed in cases.items():
         lags = travel_lag_hours(distances, speed)
         assigned = subbasins.assign(lag=subbasins.HYBAS_ID.map(lags))
@@ -56,9 +56,8 @@ def diagnose_era5_routing(cutout, subbasins, baseline, velocities):
                 },
                 index=pd.Index(grouped.drainage_node_id.to_numpy(), name="lag_group"),
             )
-            routed, summary = route_lagged_runoff(runoff, metadata, speed)
+            routed = route_lagged_runoff(runoff, metadata, speed)
             columns.append(routed)
-            summaries.append(summary.assign(case=case))
         results[case] = pd.concat(columns, axis=1)
     series = pd.concat(results, names=["case", "time"])
     series.attrs = {
@@ -66,9 +65,7 @@ def diagnose_era5_routing(cutout, subbasins, baseline, velocities):
         "diagnostic_only": True,
         "topology_method": "hydrobasins",
     }
-    summary = pd.concat(summaries, ignore_index=True)
-    summary.attrs = {"diagnostic_only": True}
-    return series, summary
+    return series
 
 
 def write_diagnostics(
@@ -78,7 +75,6 @@ def write_diagnostics(
     cutout_files: list[str],
     velocities: list[float],
     routed_file: Path,
-    summary_file: Path,
 ):
     """Write routed runoff sensitivity and volume accounting."""
     topology = pd.read_parquet(topology_file)
@@ -88,9 +84,8 @@ def write_diagnostics(
     baseline = pd.read_parquet(baseline_file)
     cutout = _inflow_m3.open_cutout(cutout_files)
     try:
-        series, summary = diagnose_era5_routing(cutout, subbasins, baseline, velocities)
+        series = diagnose_era5_routing(cutout, subbasins, baseline, velocities)
         series.to_parquet(routed_file)
-        summary.to_parquet(summary_file, index=False)
     finally:
         cutout.data.close()
 
@@ -104,5 +99,4 @@ if __name__ == "__main__":
         snakemake.input.cutouts,
         snakemake.params.velocities,
         snakemake.output.routed,
-        snakemake.output.summary,
     )

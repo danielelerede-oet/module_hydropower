@@ -266,7 +266,7 @@ than extrapolating. The output is indexed by time and drainage node ID, not plan
 These are raw, unrouted runoff volumes; travel times, smoothing and energy conversion
 are not applied. The legacy energy-inflow workflow remains unchanged.
 
-Request `era5_routed_runoff` and `era5_routing_summary` to investigate
+The intermediate `era5_routed_runoff` describes
 incremental runoff propagation for the same HydroBASINS topology. Travel
 distances use the difference in HydroBASINS DIST_MAIN between each contributing
 subbasin and its receiving basin, as in atlite. The receiving subbasin itself
@@ -276,8 +276,7 @@ integrated by groups with equal delays within each receiving catchment,
 and verified against the unrouted catchment volume at every timestep.
 
 The diagnostic never cyclically wraps runoff. Missing pre-period contributions
-remain NaN and the volume summary separately accounts for known warm-up
-arrivals and post-period arrivals. These are local runoff travel-time
+remain NaN. Volume conservation is checked across known warm-up arrivals, within-period arrivals and post-period arrivals. These are local runoff travel-time
 sensitivities, not a model of routed reservoir releases. The assumed speed,
 runoff bias and correspondence between subbasin outlets and plant locations
 require further validation before operational use. The original inflow workflow
@@ -321,14 +320,12 @@ month, not to cumulative river discharge, reservoir release or generation.
 The original reference GloFAS water balance remains unchanged; corrected
 local inputs and original delivery fractions are separate candidate
 inputs to a future optimization model, which must recompute routed
-water balances from its own releases. The corrected summary records
-the added or removed local source volume and factor provenance.
+water balances from its own releases. The intermediate summary records factor provenance. Water volume changes can be calculated from the original and corrected local inflow.
 Missing warm-up values are preserved. Legacy energy inflows are unchanged.
 
 ### Physical cascade inputs for energy-system optimization
 
-Request `cascade_resources`, `cascade_turbines`, `cascade_transfers`
-and `cascade_input_summary` together with `cascade_local_inflow`.
+Request `cascade_resources`, `cascade_turbines` and `cascade_transfers` together with `cascade_local_inflow`.
 These tables implement the data interface for the water-bus, storage,
 turbine and spill representation used in PyPSA-Zambia, without
 requiring PyPSA or creating optimization variables in this module.
@@ -369,7 +366,7 @@ a water-volume formulation. An energy-based hydraulic carrier, such
 as Zambia's existing implementation, must convert water volumes and
 apply the appropriate head ratio at transfers instead.
 
-The summary reports missing parameters, unassigned plants, ambiguous
+The outputs report missing parameters, unassigned plants, ambiguous
 resource mappings, unresolved edges, and incomplete time steps. Do
 not interpret missing values as zero or bypass unresolved nodes.
 Shared storage cannot be inferred merely from proximity or source
