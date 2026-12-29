@@ -59,7 +59,7 @@ rule download_cutout:
 
 rule download_local_catchment_cutout:
     input:
-        shapes="<local_catchments>",
+        shapes="<resources>/automatic/shapes/{shapes}/{scenario}/cascade/local_catchments.parquet",
     output:
         cutout="<resources>/automatic/shapes/{shapes}/{scenario}/local_catchment_cutout/{inflow_source}/{year}.nc",
     log:
@@ -129,7 +129,7 @@ rule download_glofas_reservoirs:
 
 rule powerplants_download_glofas_native_discharge:
     input:
-        topology="<hydro_topology>",
+        topology="<resources>/automatic/shapes/{shapes}/{scenario}/cascade/hydro_topology.parquet",
         reservoir_matches=get_glofas_reservoir_matches,
     output:
         discharge="<resources>/automatic/shapes/{shapes}/{scenario}/glofas_native_discharge/{year}.parquet",

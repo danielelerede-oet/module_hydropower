@@ -37,7 +37,7 @@ rule powerplants_build_topology:
         reference_basins=get_snapping_reference_basins,
         reservoirs=get_topology_reservoir_map,
     output:
-        topology="<hydro_topology>",
+        topology="<resources>/automatic/shapes/{shapes}/{scenario}/cascade/hydro_topology.parquet",
     log:
         "<logs>/{shapes}/{scenario}/powerplants_build_topology.log",
     conda:
@@ -61,10 +61,10 @@ rule powerplants_build_topology:
 rule powerplants_build_hydraulic_resources:
     input:
         inventory="<powerplants>",
-        topology="<hydro_topology>",
+        topology="<resources>/automatic/shapes/{shapes}/{scenario}/cascade/hydro_topology.parquet",
     output:
-        resources="<hydraulic_resources>",
-        members="<hydraulic_resource_members>",
+        resources="<resources>/automatic/shapes/{shapes}/{scenario}/cascade/hydraulic_resources.parquet",
+        members="<resources>/automatic/shapes/{shapes}/{scenario}/cascade/hydraulic_resource_members.parquet",
     log:
         "<logs>/{shapes}/{scenario}/powerplants_build_hydraulic_resources.log",
     conda:
@@ -77,10 +77,10 @@ rule powerplants_build_hydraulic_resources:
 
 rule powerplants_build_local_catchments:
     input:
-        topology="<hydro_topology>",
+        topology="<resources>/automatic/shapes/{shapes}/{scenario}/cascade/hydro_topology.parquet",
         basins=get_basins_file,
     output:
-        catchments="<local_catchments>",
+        catchments="<resources>/automatic/shapes/{shapes}/{scenario}/cascade/local_catchments.parquet",
     log:
         "<logs>/{shapes}/{scenario}/powerplants_build_local_catchments.log",
     conda:
@@ -93,10 +93,10 @@ rule powerplants_build_local_catchments:
 
 rule powerplants_get_local_runoff_m3_era5:
     input:
-        catchments="<local_catchments>",
+        catchments="<resources>/automatic/shapes/{shapes}/{scenario}/cascade/local_catchments.parquet",
         cutouts=get_local_era5_cutout_files,
     output:
-        runoff="<local_runoff_m3>",
+        runoff="<resources>/automatic/shapes/{shapes}/{scenario}/cascade/local_runoff_m3.parquet",
     log:
         "<logs>/{shapes}/{scenario}/powerplants_get_local_runoff_m3_era5.log",
     conda:
@@ -110,12 +110,12 @@ rule powerplants_get_local_runoff_m3_era5:
 rule powerplants_diagnose_era5_routing:
     input:
         basins=get_basins_file,
-        topology="<hydro_topology>",
-        baseline="<local_runoff_m3>",
+        topology="<resources>/automatic/shapes/{shapes}/{scenario}/cascade/hydro_topology.parquet",
+        baseline="<resources>/automatic/shapes/{shapes}/{scenario}/cascade/local_runoff_m3.parquet",
         cutouts=get_local_era5_cutout_files,
     output:
-        routed="<era5_routed_runoff>",
-        summary="<era5_routing_summary>",
+        routed="<resources>/automatic/shapes/{shapes}/{scenario}/cascade/era5_routed_runoff.parquet",
+        summary="<resources>/automatic/shapes/{shapes}/{scenario}/cascade/era5_routing_summary.parquet",
     log:
         "<logs>/{shapes}/{scenario}/diagnose_era5_routing.log",
     conda:
@@ -132,12 +132,12 @@ rule powerplants_diagnose_era5_routing:
 
 rule powerplants_match_glofas_reservoirs:
     input:
-        topology="<hydro_topology>",
+        topology="<resources>/automatic/shapes/{shapes}/{scenario}/cascade/hydro_topology.parquet",
         inventory="<powerplants>",
         ldd=rules.download_glofas_ldd.output.path,
         reservoirs=rules.download_glofas_reservoirs.output.path,
     output:
-        matches="<glofas_reservoir_matches>",
+        matches="<resources>/automatic/shapes/{shapes}/{scenario}/cascade/glofas_reservoir_matches.parquet",
     log:
         "<logs>/{shapes}/{scenario}/powerplants_match_glofas_reservoirs.log",
     conda:
@@ -155,12 +155,12 @@ rule powerplants_match_glofas_reservoirs:
 
 rule powerplants_diagnose_glofas_residuals:
     input:
-        topology="<hydro_topology>",
+        topology="<resources>/automatic/shapes/{shapes}/{scenario}/cascade/hydro_topology.parquet",
         discharge=get_glofas_diagnostic_discharge,
         reservoir_matches=get_glofas_reservoir_matches,
     output:
-        residual="<glofas_residuals>",
-        summary="<glofas_residual_summary>",
+        residual="<resources>/automatic/shapes/{shapes}/{scenario}/cascade/glofas_residuals.parquet",
+        summary="<resources>/automatic/shapes/{shapes}/{scenario}/cascade/glofas_residual_summary.parquet",
     log:
         "<logs>/{shapes}/{scenario}/diagnose_glofas_residuals.log",
     conda:
@@ -177,12 +177,12 @@ rule powerplants_diagnose_glofas_residuals:
 
 rule powerplants_reconstruct_glofas_balance:
     input:
-        topology="<hydro_topology>",
+        topology="<resources>/automatic/shapes/{shapes}/{scenario}/cascade/hydro_topology.parquet",
         discharge=get_glofas_diagnostic_discharge,
         reservoir_matches=get_glofas_reservoir_matches,
     output:
-        balance="<glofas_water_balance>",
-        summary="<glofas_water_balance_summary>",
+        balance="<resources>/automatic/shapes/{shapes}/{scenario}/cascade/glofas_water_balance.parquet",
+        summary="<resources>/automatic/shapes/{shapes}/{scenario}/cascade/glofas_water_balance_summary.parquet",
     log:
         "<logs>/{shapes}/{scenario}/reconstruct_glofas_balance.log",
     conda:
@@ -199,12 +199,12 @@ rule powerplants_reconstruct_glofas_balance:
 
 rule powerplants_prepare_local_inflow:
     input:
-        topology="<hydro_topology>",
+        topology="<resources>/automatic/shapes/{shapes}/{scenario}/cascade/hydro_topology.parquet",
         native=get_native_local_inflow,
         factors=get_local_inflow_factors,
     output:
         inflow="<cascade_local_inflow>",
-        summary="<cascade_local_inflow_summary>",
+        summary="<resources>/automatic/shapes/{shapes}/{scenario}/cascade/cascade_local_inflow_summary.parquet",
     log:
         "<logs>/{shapes}/{scenario}/prepare_local_inflow.log",
     conda:
@@ -222,9 +222,9 @@ rule powerplants_prepare_local_inflow:
 
 rule powerplants_prepare_cascade_inputs:
     input:
-        topology="<hydro_topology>",
-        resources="<hydraulic_resources>",
-        members="<hydraulic_resource_members>",
+        topology="<resources>/automatic/shapes/{shapes}/{scenario}/cascade/hydro_topology.parquet",
+        resources="<resources>/automatic/shapes/{shapes}/{scenario}/cascade/hydraulic_resources.parquet",
+        members="<resources>/automatic/shapes/{shapes}/{scenario}/cascade/hydraulic_resource_members.parquet",
         powerplants="<powerplants>",
         overrides=get_hydraulic_overrides,
         inflow="<cascade_local_inflow>",
@@ -233,7 +233,7 @@ rule powerplants_prepare_cascade_inputs:
         resources="<cascade_resources>",
         turbines="<cascade_turbines>",
         transfers="<cascade_transfers>",
-        summary="<cascade_input_summary>",
+        summary="<resources>/automatic/shapes/{shapes}/{scenario}/cascade/cascade_input_summary.parquet",
     log:
         "<logs>/{shapes}/{scenario}/prepare_cascade_inputs.log",
     conda:
@@ -284,7 +284,13 @@ rule powerplants_get_inflow_m3_glofas:
         cutouts=lambda wc: (
             [] if uses_ldd_topology(wc) else get_yearly_cutout_files("glofas")(wc)
         ),
-        topology=lambda wc: ["<hydro_topology>"] if uses_ldd_topology(wc) else [],
+        topology=lambda wc: (
+            [
+                "<resources>/automatic/shapes/{shapes}/{scenario}/cascade/hydro_topology.parquet"
+            ]
+            if uses_ldd_topology(wc)
+            else []
+        ),
         discharge=lambda wc: (
             get_glofas_diagnostic_discharge(wc) if uses_ldd_topology(wc) else []
         ),

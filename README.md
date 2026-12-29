@@ -65,6 +65,8 @@ The relation is $InflowMWh_{t,r} = PU_{t,r} \cdot Cap_{r}$, where $Cap_r$ is the
 
 ### Optional hydraulic topology
 
+The public cascade interface consists of `cascade_local_inflow`, `cascade_resources`, `cascade_turbines` and `cascade_transfers`. Intermediate topology, hydrological and diagnostic files remain accessible under `<resources>/automatic/shapes/{shapes}/{scenario}/cascade/`, but are not part of the public interface.
+
 Request `hydro_topology` to obtain candidate downstream connections at plant level.
 Set `cascading.topology_method: hydrobasins` in a scenario (the default if omitted).
 The method follows `NEXT_DOWN` in the global HydroBASINS network at the configured

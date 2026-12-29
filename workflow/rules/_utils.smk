@@ -168,7 +168,9 @@ def get_glofas_reservoir_matches(wildcards) -> list[str]:
         raise ValueError(
             "Reservoir-aware diagnostics require LDD topology and GloFAS inflow"
         )
-    return ["<glofas_reservoir_matches>"]
+    return [
+        "<resources>/automatic/shapes/{shapes}/{scenario}/cascade/glofas_reservoir_matches.parquet"
+    ]
 
 
 def get_snapping_reference_basins(wildcards) -> list[str]:
@@ -196,9 +198,9 @@ def get_topology_reservoir_map(wildcards) -> list[str]:
 def get_native_local_inflow(wildcards):
     """Choose the native routed local source according to the scenario."""
     return (
-        "<era5_routed_runoff>"
+        "<resources>/automatic/shapes/{shapes}/{scenario}/cascade/era5_routed_runoff.parquet"
         if get_scenario(wildcards)["inflow"]["source"] == "era5"
-        else "<glofas_water_balance>"
+        else "<resources>/automatic/shapes/{shapes}/{scenario}/cascade/glofas_water_balance.parquet"
     )
 
 
