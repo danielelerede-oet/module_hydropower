@@ -408,7 +408,7 @@ for matching plant databases. For shared resources, provide one consistent
 usable volume rather than a separate full volume for each turbine.
 
 The module converts supplied net head and turbine efficiency to MWh/m³
-using water density 1000 kg/m³ and gravity 9.80665 m/s². These inputs affect
+using water density 998.2 kg/m³ at 20 °C and gravity 9.80665 m/s². These inputs affect
 only the optional physical cascade tables, not the legacy energy profiles.
 The head and dam interface discussed in issue #35 is intentionally outside
 this change.

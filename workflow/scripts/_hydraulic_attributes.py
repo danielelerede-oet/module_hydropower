@@ -7,7 +7,7 @@ import pandas as pd
 
 PARAMETERS = ["net_head_m", "turbine_efficiency", "usable_volume_m3"]
 
-WATER_DENSITY_KG_M3 = 1000.0
+WATER_DENSITY_20C_KG_M3 = 998.2
 GRAVITY_M_S2 = 9.80665
 JOULES_PER_MWH = 3.6e9
 
@@ -23,7 +23,7 @@ def energy_per_m3(net_head_m, turbine_efficiency):
         or ((efficiency <= 0) | (efficiency > 1)).any()
     ):
         raise ValueError("Net head must be positive and turbine efficiency in (0, 1]")
-    return WATER_DENSITY_KG_M3 * GRAVITY_M_S2 * head * efficiency / JOULES_PER_MWH
+    return WATER_DENSITY_20C_KG_M3 * GRAVITY_M_S2 * head * efficiency / JOULES_PER_MWH
 
 
 def hydraulic_attributes(powerplants, technology_mapping, supplied=None):

@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 import pandas as pd
 from _glofas_residuals import routing_cases, travel_time_lags
-from _hydraulic_attributes import read_hydraulic_attributes
+from _hydraulic_attributes import energy_per_m3, read_hydraulic_attributes
 from _hydro_topology import next_occupied_nodes
 
 if TYPE_CHECKING:
@@ -75,9 +75,6 @@ def prepare_cascade_inputs(
         how="left",
         validate="one_to_one",
     )
-    turbines["electric_mwh_per_m3"] = (
-        1000 * 9.80665 / 3.6e9 * turbines.net_head_m * turbines.turbine_efficiency
-    )
     documented = (
         turbines.hydraulic_parameter_source.fillna("").astype(str).str.strip().ne("")
     )
@@ -91,10 +88,12 @@ def prepare_cascade_inputs(
         & turbines.turbine_efficiency.le(1)
         & documented
     )
+    turbines["electric_mwh_per_m3"] = energy_per_m3(
+        turbines.net_head_m.where(valid), turbines.turbine_efficiency.where(valid)
+    )
     turbines["parameter_status"] = np.where(
         valid, "complete", "missing_or_invalid_conversion"
     )
-    turbines["electric_mwh_per_m3"] = turbines.electric_mwh_per_m3.where(valid)
     turbines["max_turbine_flow_m3_s"] = (
         turbines.output_capacity_mw / turbines.electric_mwh_per_m3 / 3600
     ).where(valid)
